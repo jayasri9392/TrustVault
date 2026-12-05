@@ -110,3 +110,18 @@ This document records genuine AI-assisted engineering interactions, security and
   - Added `frameSrc: ["'self'"]` and `objectSrc: ["'self'"]` to Helmet CSP in `src/app.js` and enforced server-side access checks in `viewController.js` (`renderDocumentDetails`, `renderDocumentPermissions`).
   - Added `tests/security.test.js` proving XSS escaping, strict CSP headers, unauthenticated UI redirects, SQLi neutralization, and full G1–G5 protection (`47 passed` across 8 suites).
 - **GitHub commit link:** [`e0c51ed`](https://github.com/jayasri9392/TrustVault/commit/e0c51edfb6ad3670578b017d0e2f3cf9c5d26a12)
+
+---
+
+## Entry 7 — Post-Deployment Security Fix: Embedded PDF Viewer Download/Print Bypass for VIEW-Only Users
+
+- **Date:** 2026-12-05
+- **What I asked the AI:** Investigate why `VIEW`-only users could still download a PDF via the embedded viewer toolbar's built-in download icon, hide/disable download and print controls for `VIEW`-only users while preserving viewing, and keep `/view` and `/download` server authorization intact.
+- **What the AI generated:** Initial `src/views/documents/details.ejs` rendered `<iframe class="tv-viewer-frame" src="/api/documents/:id/view">` and an `"Open Raw Inline Stream"` link regardless of whether `canDownload` was `true` or `false`.
+- **What was wrong with the generated result:** Even though `GET /api/documents/:id/download` returned `403`, browsers render `application/pdf` inside `<iframe>` (or in a new tab) using their native PDF plugin, which includes built-in Download and Print toolbar icons.
+- **How I identified the issue:** Manual two-account reproduction (Owner + VIEW-only recipient) showed the Download File button was hidden, yet clicking the browser's embedded PDF toolbar icon downloaded the file.
+- **What I changed:**
+  - Installed `pdfjs-dist@4.10.38` and served its legacy browser build at `/public/vendor/pdfjs` with `workerSrc: ["'self'"]` in `src/app.js`.
+  - Created `src/public/js/pdfViewer.js` and updated `src/views/documents/details.ejs` + `src/public/css/app.css` so `!canDownload` (`VIEW`-only) users render PDFs onto `<canvas>` elements with pagination and zoom only (removing `<iframe>`, `"Open Raw Inline Stream"`, download/print buttons, context-menu save, and print CSS output), while `OWNER`/`ADMIN`/`DOWNLOAD` retain full controls.
+  - Added automated assertions in `tests/security.test.js` covering `OWNER`, `VIEW`, and `DOWNLOAD` viewer rendering and API enforcement, and documented the honest client-side screen-capture limitation.
+- **GitHub commit link:** [`9b70f3f`](https://github.com/jayasri9392/TrustVault/commit/9b70f3f43e06b35f811ab73eca4b1e32415faf8b)

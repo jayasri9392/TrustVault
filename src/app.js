@@ -7,6 +7,9 @@ const { csrfProtection } = require('./middleware/csrf');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const createAuthRouter = require('./routes/authRoutes');
 const createDocumentRouter = require('./routes/documentRoutes');
+const createShareRouter = require('./routes/shareRoutes');
+const requireAuth = require('./middleware/requireAuth');
+const shareController = require('./controllers/shareController');
 
 function createApp({ env = process.env.NODE_ENV || 'development', sessionTtlMs, loginRateLimitMax } = {}) {
   const app = express();
@@ -53,7 +56,9 @@ function createApp({ env = process.env.NODE_ENV || 'development', sessionTtlMs, 
   });
 
   app.use('/api/auth', createAuthRouter({ loginRateLimitMax }));
+  app.get('/api/users/search', requireAuth, shareController.searchUsers);
   app.use('/api/documents', createDocumentRouter());
+  app.use('/api/documents', createShareRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

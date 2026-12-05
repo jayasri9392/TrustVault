@@ -11,6 +11,18 @@ function createDocumentRouter() {
   router.get('/owned', requireAuth, documentController.listOwned);
   router.get('/shared', requireAuth, documentController.listShared);
   router.get('/:id', requireAuth, requireDocumentAccess('view'), documentController.getMetadata);
+  router.get(
+    '/:id/view',
+    requireAuth,
+    requireDocumentAccess('view', { includeContent: true }),
+    documentController.view
+  );
+  router.get(
+    '/:id/download',
+    requireAuth,
+    requireDocumentAccess('download', { includeContent: true }),
+    documentController.download
+  );
 
   return router;
 }

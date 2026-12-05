@@ -1,4 +1,7 @@
 const documentService = require('../services/documentService');
+const { buildContentDisposition } = require('../services/fileService');
+const { logEvent, AUDIT_ACTIONS } = require('../services/auditService');
+const { AppError } = require('../middleware/errorHandler');
 
 async function upload(req, res, next) {
   try {
@@ -41,9 +44,49 @@ async function getMetadata(req, res) {
   });
 }
 
+async function serveDocumentContent(req, res, next, { disposition, auditAction }) {
+  try {
+    const { document } = req.documentAccess;
+    if (!document || !Buffer.isBuffer(document.content)) {
+      throw new AppError('Document content unavailable.', 404, 'DOCUMENT_NOT_FOUND');
+    }
+
+    await logEvent(req.user.id, auditAction, document.id, null);
+
+    res.set({
+      'Content-Type': document.mime_type,
+      'Content-Length': String(document.content.length),
+      'Content-Disposition': buildContentDisposition(disposition, document.filename),
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store, no-cache, must-revalidate',
+      Pragma: 'no-cache',
+    });
+
+    return res.status(200).send(document.content);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function view(req, res, next) {
+  return serveDocumentContent(req, res, next, {
+    disposition: 'inline',
+    auditAction: AUDIT_ACTIONS.VIEW,
+  });
+}
+
+async function download(req, res, next) {
+  return serveDocumentContent(req, res, next, {
+    disposition: 'attachment',
+    auditAction: AUDIT_ACTIONS.DOWNLOAD,
+  });
+}
+
 module.exports = {
   upload,
   listOwned,
   listShared,
   getMetadata,
+  view,
+  download,
 };

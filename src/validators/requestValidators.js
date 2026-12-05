@@ -79,8 +79,58 @@ function validateLoginInput(body = {}) {
   return { email, password };
 }
 
+function validateShareGrantInput(body = {}) {
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const permission =
+    typeof body.permission === 'string' ? body.permission.trim().toLowerCase() : '';
+
+  const errors = [];
+  if (!email || email.length > 255 || !EMAIL_REGEX.test(email)) {
+    errors.push('A valid recipient email address is required.');
+  }
+  if (permission !== 'view' && permission !== 'download') {
+    errors.push('Permission must be either "view" or "download".');
+  }
+
+  if (errors.length > 0) {
+    throw new ValidationError(errors[0], errors);
+  }
+
+  return { email, permission };
+}
+
+function validateSharePermissionInput(body = {}) {
+  const permission =
+    typeof body.permission === 'string' ? body.permission.trim().toLowerCase() : '';
+  if (permission !== 'view' && permission !== 'download') {
+    throw new ValidationError('Permission must be either "view" or "download".', [
+      'Permission must be either "view" or "download".',
+    ]);
+  }
+  return { permission };
+}
+
+function validatePositiveIntParam(rawValue, paramName = 'id') {
+  const str = String(rawValue ?? '').trim();
+  if (!/^\d+$/.test(str)) {
+    throw new ValidationError(`Invalid ${paramName} parameter.`, [
+      `Invalid ${paramName} parameter.`,
+    ]);
+  }
+  const num = Number(str);
+  if (!Number.isSafeInteger(num) || num <= 0) {
+    throw new ValidationError(`Invalid ${paramName} parameter.`, [
+      `Invalid ${paramName} parameter.`,
+    ]);
+  }
+  return num;
+}
+
 module.exports = {
   ValidationError,
   validateRegistrationInput,
   validateLoginInput,
+  validateShareGrantInput,
+  validateSharePermissionInput,
+  validatePositiveIntParam,
 };

@@ -177,6 +177,18 @@ function validateUploadedFile(file) {
   };
 }
 
+function buildContentDisposition(dispositionType, filename) {
+  const mode = dispositionType === 'attachment' ? 'attachment' : 'inline';
+  const safeAscii = String(filename || 'document')
+    .replace(/[^\x20-\x7e]/g, '_')
+    .replace(/["\\;\r\n]/g, '_');
+  const encoded = encodeURIComponent(String(filename || 'document')).replace(
+    /['()*!]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  return `${mode}; filename="${safeAscii}"; filename*=UTF-8''${encoded}`;
+}
+
 module.exports = {
   DEFAULT_MAX_UPLOAD_BYTES,
   ALLOWED_FILE_TYPES,
@@ -184,4 +196,5 @@ module.exports = {
   sanitizeFilename,
   verifyFileSignature,
   validateUploadedFile,
+  buildContentDisposition,
 };

@@ -1,0 +1,107 @@
+<%- include('../partials/head', { title: doc.filename, csrfToken }) %>
+<%- include('../partials/navbar', { currentUser, activeNav: '' }) %>
+
+<main class="tv-main">
+  <div class="tv-container">
+    <div id="tv-page-alert" class="tv-alert tv-hidden"></div>
+
+    <div class="tv-page-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
+          <h1 class="tv-page-title"><%= doc.filename %></h1>
+          <span class="tv-badge <%= accessLevel === 'OWNER' ? 'tv-badge-owner' : accessLevel === 'ADMIN' ? 'tv-badge-admin' : accessLevel === 'DOWNLOAD' ? 'tv-badge-download' : 'tv-badge-view' %>">
+            <%= accessLevel %>
+          </span>
+        </div>
+        <p class="tv-page-subtitle">
+          Document ID: <span class="tv-mono"><%= doc.id %></span> &bull;
+          Owner: <%= doc.owner ? doc.owner.name : 'Owner' %> &bull;
+          Size: <%= formatBytes(doc.file_size) %> &bull;
+          Type: <span class="tv-mono"><%= doc.mime_type %></span>
+        </p>
+      </div>
+
+      <div class="tv-actions">
+        <% if (canDownload) { %>
+          <a href="/api/documents/<%= doc.id %>/download" class="tv-btn tv-btn-primary">Download File</a>
+        <% } %>
+        <% if (canManage) { %>
+          <button type="button" class="tv-btn tv-btn-navy" data-open-share-modal data-doc-id="<%= doc.id %>" data-doc-name="<%= doc.filename %>">Share</button>
+          <a href="/documents/<%= doc.id %>/permissions" class="tv-btn tv-btn-outline">Manage Permissions</a>
+          <button type="button" class="tv-btn tv-btn-danger" data-delete-doc data-doc-id="<%= doc.id %>" data-doc-name="<%= doc.filename %>" data-redirect="/documents/owned">Delete</button>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (!canDownload) { %>
+      <div class="tv-alert tv-alert-info">
+        You have <strong>VIEW</strong> permission on this document. Downloads are disabled and enforced on the server.
+      </div>
+    <% } %>
+
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <h2 class="tv-card-title">Secure Document Viewer</h2>
+        <a href="/api/documents/<%= doc.id %>/view" target="_blank" rel="noopener" class="tv-btn tv-btn-outline tv-btn-sm">Open Raw Inline Stream</a>
+      </div>
+      <div class="tv-card-body">
+        <% if (doc.mime_type.startsWith('image/')) { %>
+          <div style="text-align:center;">
+            <img src="/api/documents/<%= doc.id %>/view" alt="<%= doc.filename %>" style="max-width:100%;max-height:600px;border-radius:8px;border:1px solid var(--slate-200);" />
+          </div>
+        <% } else if (doc.mime_type === 'application/pdf' || doc.mime_type === 'text/plain') { %>
+          <iframe class="tv-viewer-frame" src="/api/documents/<%= doc.id %>/view" title="Document Preview"></iframe>
+        <% } else { %>
+          <div class="tv-empty">
+            <p style="margin:0 0 0.75rem;">
+              Inline browser rendering is not supported for <span class="tv-mono"><%= doc.mime_type %></span> files.
+            </p>
+            <% if (canDownload) { %>
+              <a href="/api/documents/<%= doc.id %>/download" class="tv-btn tv-btn-primary btn-sm">Download Document</a>
+            <% } %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (canManage) { %>
+      <div class="tv-card">
+        <div class="tv-card-header">
+          <h2 class="tv-card-title">Document Audit Trail</h2>
+          <a href="/audit" class="tv-btn tv-btn-outline tv-btn-sm">Full Audit History</a>
+        </div>
+        <% if (auditEntries.length === 0) { %>
+          <div class="tv-empty">No audit events recorded for this document yet.</div>
+        <% } else { %>
+          <div class="tv-table-wrap">
+            <table class="tv-table">
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Actor</th>
+                  <th>Target User</th>
+                  <th>Timestamp (UTC)</th>
+                  <th>Entry Hash</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% auditEntries.forEach((entry) => { %>
+                  <tr>
+                    <td><span class="tv-badge tv-badge-neutral"><%= entry.action %></span></td>
+                    <td><%= entry.actor ? entry.actor.email : 'System' %></td>
+                    <td><%= entry.target_user ? entry.target_user.email : '—' %></td>
+                    <td><%= new Date(entry.created_at).toISOString().replace('T', ' ').slice(0, 19) %> UTC</td>
+                    <td class="tv-mono" title="<%= entry.entry_hash %>"><%= entry.entry_hash.slice(0, 16) %>&hellip;</td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+</main>
+
+<%- include('../partials/shareModal') %>
+<%- include('../partials/footer') %>

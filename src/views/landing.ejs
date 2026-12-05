@@ -1,0 +1,100 @@
+<%- include('partials/head', { title: 'Enterprise Secure Document Sharing', csrfToken }) %>
+<%- include('partials/navbar', { currentUser, activeNav: 'landing' }) %>
+
+<section class="tv-hero">
+  <div class="tv-container">
+    <h1 class="tv-hero-title">Confidential Document Sharing with Zero-Trust Server Authorization</h1>
+    <p class="tv-hero-lead">
+      TrustVault protects sensitive organizational files with private PostgreSQL BYTEA storage,
+      strict server-enforced VIEW and DOWNLOAD permissions, immediate access revocation, and
+      a cryptographic SHA-256 hash-chained audit trail.
+    </p>
+    <div class="tv-actions">
+      <% if (currentUser) { %>
+        <a href="/dashboard" class="tv-btn tv-btn-primary">Open Dashboard</a>
+      <% } else { %>
+        <a href="/register" class="tv-btn tv-btn-primary">Get Started</a>
+        <a href="/login" class="tv-btn tv-btn-outline-light">Sign In</a>
+      <% } %>
+    </div>
+
+    <div class="tv-feature-grid">
+      <div class="tv-card" style="background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.14);color:#fff;">
+        <div class="tv-card-body">
+          <h3 style="margin:0 0 0.4rem;font-size:1rem;">Fresh DB Authorization</h3>
+          <p style="margin:0;font-size:0.88rem;color:rgba(255,255,255,0.78);">
+            Every single view, download, share, and revocation re-evaluates permissions against PostgreSQL without caching.
+          </p>
+        </div>
+      </div>
+      <div class="tv-card" style="background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.14);color:#fff;">
+        <div class="tv-card-body">
+          <h3 style="margin:0 0 0.4rem;font-size:1rem;">Instant Revocation</h3>
+          <p style="margin:0;font-size:0.88rem;color:rgba(255,255,255,0.78);">
+            Revoking access invalidates previously working URLs and API calls immediately while preserving history.
+          </p>
+        </div>
+      </div>
+      <div class="tv-card" style="background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.14);color:#fff;">
+        <div class="tv-card-body">
+          <h3 style="margin:0 0 0.4rem;font-size:1rem;">Tamper-Evident Audit Trail</h3>
+          <p style="margin:0;font-size:0.88rem;color:rgba(255,255,255,0.78);">
+            Append-only PostgreSQL triggers and SHA-256 hash chaining detect unauthorized record modifications.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main class="tv-main">
+  <div class="tv-container">
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <h2 class="tv-card-title">How Access Levels Work</h2>
+      </div>
+      <div class="tv-card-body">
+        <div class="tv-table-wrap">
+          <table class="tv-table">
+            <thead>
+              <tr>
+                <th>Label</th>
+                <th>Capabilities</th>
+                <th>Server Enforcement</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="tv-badge tv-badge-owner">OWNER</span></td>
+                <td>View, download, share, modify permissions, revoke, delete, and view document audit history.</td>
+                <td>Derived from authenticated session matching <span class="tv-mono">documents.owner_id</span>.</td>
+              </tr>
+              <tr>
+                <td><span class="tv-badge tv-badge-admin">ADMIN</span></td>
+                <td>Authorized administrative oversight across documents and system audit verification.</td>
+                <td>Verified from PostgreSQL <span class="tv-mono">users.role</span> on every request.</td>
+              </tr>
+              <tr>
+                <td><span class="tv-badge tv-badge-view">VIEW</span></td>
+                <td>Open and read inline inside TrustVault; direct download endpoints are blocked (<span class="tv-mono">403</span>).</td>
+                <td>Checked dynamically on <span class="tv-mono">GET /api/documents/:id/view</span> and <span class="tv-mono">/download</span>.</td>
+              </tr>
+              <tr>
+                <td><span class="tv-badge tv-badge-download">DOWNLOAD</span></td>
+                <td>Open inline and download with safe attachment headers.</td>
+                <td>Requires active <span class="tv-mono">shares.revoked_at IS NULL</span> with <span class="tv-mono">download</span> permission.</td>
+              </tr>
+              <tr>
+                <td><span class="tv-badge tv-badge-revoked">REVOKED</span></td>
+                <td>Immediate loss of all access to previously working document URLs and IDs.</td>
+                <td>Returns <span class="tv-mono">404</span> to prevent document existence disclosure.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/footer') %>

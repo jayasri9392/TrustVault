@@ -1,0 +1,59 @@
+<%- include('../partials/head', { title: 'Shared With Me', csrfToken }) %>
+<%- include('../partials/navbar', { currentUser, activeNav: 'shared' }) %>
+
+<main class="tv-main">
+  <div class="tv-container">
+    <div class="tv-page-header">
+      <div>
+        <h1 class="tv-page-title">Shared With Me</h1>
+        <p class="tv-page-subtitle">Active document permissions granted to you by other owners. Revoked documents disappear immediately.</p>
+      </div>
+    </div>
+
+    <div class="tv-card">
+      <% if (sharedDocs.length === 0) { %>
+        <div class="tv-empty">
+          <p style="margin:0;">No active shared documents are available for your account.</p>
+        </div>
+      <% } else { %>
+        <div class="tv-table-wrap">
+          <table class="tv-table">
+            <thead>
+              <tr>
+                <th>Document Name</th>
+                <th>Owner</th>
+                <th>Permission</th>
+                <th>Shared Date (UTC)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% sharedDocs.forEach((doc) => { %>
+                <tr>
+                  <td><a href="/documents/<%= doc.id %>" style="font-weight:600;"><%= doc.filename %></a></td>
+                  <td><%= doc.owner ? `${doc.owner.name} (${doc.owner.email})` : 'Owner' %></td>
+                  <td>
+                    <span class="tv-badge <%= doc.permission === 'DOWNLOAD' ? 'tv-badge-download' : 'tv-badge-view' %>">
+                      <%= doc.permission %>
+                    </span>
+                  </td>
+                  <td><%= new Date(doc.granted_at).toISOString().replace('T', ' ').slice(0, 19) %> UTC</td>
+                  <td>
+                    <div class="tv-actions">
+                      <a href="/documents/<%= doc.id %>" class="tv-btn tv-btn-outline tv-btn-sm">View</a>
+                      <% if (doc.permission === 'DOWNLOAD') { %>
+                        <a href="/api/documents/<%= doc.id %>/download" class="tv-btn tv-btn-primary tv-btn-sm">Download</a>
+                      <% } %>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+
+<%- include('../partials/footer') %>

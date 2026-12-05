@@ -1,0 +1,33 @@
+<%- include('../partials/head', { title: 'Sign In', csrfToken }) %>
+<%- include('../partials/navbar', { currentUser: null, activeNav: 'login' }) %>
+
+<main class="tv-main">
+  <div class="tv-container">
+    <div class="tv-auth-shell">
+      <div class="tv-card">
+        <div class="tv-card-header">
+          <h1 class="tv-card-title">Sign in to TrustVault</h1>
+        </div>
+        <div class="tv-card-body">
+          <div id="tv-auth-alert" class="tv-alert tv-hidden"></div>
+          <form id="tv-login-form">
+            <div class="tv-form-group">
+              <label class="tv-label" for="email">Email Address</label>
+              <input id="email" name="email" type="email" class="tv-input" required />
+            </div>
+            <div class="tv-form-group">
+              <label class="tv-label" for="password">Password</label>
+              <input id="password" name="password" type="password" class="tv-input" required />
+            </div>
+            <button type="submit" class="tv-btn tv-btn-primary" style="width:100%;">Sign In</button>
+          </form>
+          <p style="margin:1rem 0 0;font-size:0.88rem;text-align:center;color:var(--slate-600);">
+            Need an account? <a href="/register">Create one</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<%- include('../partials/footer') %>

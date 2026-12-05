@@ -1,0 +1,85 @@
+<%- include('../partials/head', { title: 'Audit History', csrfToken }) %>
+<%- include('../partials/navbar', { currentUser, activeNav: 'audit' }) %>
+
+<main class="tv-main">
+  <div class="tv-container">
+    <div class="tv-page-header">
+      <div>
+        <h1 class="tv-page-title">Audit History &amp; Integrity Verification</h1>
+        <p class="tv-page-subtitle">
+          <%= currentUser.role === 'admin'
+            ? 'Administrator view: system-wide append-only SHA-256 hash-chained audit trail.'
+            : 'Owner view: audit trail for your own documents and account authentication events.' %>
+        </p>
+      </div>
+      <div class="tv-actions">
+        <button id="tv-verify-chain-btn" type="button" class="tv-btn tv-btn-navy">Verify Hash Chain</button>
+      </div>
+    </div>
+
+    <div id="tv-verify-status-box" class="tv-alert <%= chainStatus.valid ? 'tv-alert-success' : 'tv-alert-error' %>">
+      <% if (chainStatus.valid) { %>
+        Hash chain verified intact across <strong><%= chainStatus.totalEntries %></strong> entries.
+        Latest hash: <span class="tv-mono"><%= chainStatus.latestHash.slice(0, 20) %>&hellip;</span>
+      <% } else { %>
+        WARNING: Audit chain verification detected <strong><%= chainStatus.invalidEntries.length %></strong> invalid entry/entries!
+      <% } %>
+    </div>
+
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <h2 class="tv-card-title">Audit Events</h2>
+        <form method="GET" action="/audit" class="tv-actions">
+          <label for="audit-action-filter" style="font-size:0.85rem;color:var(--slate-600);">Filter:</label>
+          <select id="audit-action-filter" name="action" class="tv-select" style="width:auto;padding:0.35rem 0.65rem;font-size:0.85rem;">
+            <option value="" <%= !selectedAction ? 'selected' : '' %>>All Actions</option>
+            <% ['UPLOAD', 'SHARE', 'REVOKE', 'VIEW', 'DOWNLOAD', 'LOGIN', 'LOGOUT', 'DELETE'].forEach((act) => { %>
+              <option value="<%= act %>" <%= selectedAction === act ? 'selected' : '' %>><%= act %></option>
+            <% }) %>
+          </select>
+          <button type="submit" class="tv-btn tv-btn-outline tv-btn-sm">Apply</button>
+        </form>
+      </div>
+
+      <% if (entries.length === 0) { %>
+        <div class="tv-empty">No audit records match the selected filter.</div>
+      <% } else { %>
+        <div class="tv-table-wrap">
+          <table class="tv-table">
+            <thead>
+              <tr>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Document</th>
+                <th>Target User</th>
+                <th>Timestamp (UTC)</th>
+                <th>Audit Entry Hash</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% entries.forEach((entry) => { %>
+                <tr>
+                  <td><%= entry.actor ? `${entry.actor.name} (${entry.actor.email})` : 'System / Unauthenticated' %></td>
+                  <td><span class="tv-badge tv-badge-neutral"><%= entry.action %></span></td>
+                  <td>
+                    <% if (entry.document_id) { %>
+                      <div><%= entry.document_filename %></div>
+                      <div class="tv-mono" style="color:var(--slate-600);"><%= entry.document_id %></div>
+                    <% } else { %>
+                      <span style="color:var(--slate-400);">&mdash;</span>
+                    <% } %>
+                  </td>
+                  <td><%= entry.target_user ? `${entry.target_user.name} (${entry.target_user.email})` : '—' %></td>
+                  <td><%= new Date(entry.created_at).toISOString().replace('T', ' ').slice(0, 19) %> UTC</td>
+                  <td class="tv-mono" title="<%= entry.entry_hash %>"><%= entry.entry_hash.slice(0, 18) %>&hellip;</td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+
+<%- include('../partials/footer') %>

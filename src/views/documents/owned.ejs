@@ -1,0 +1,66 @@
+<%- include('../partials/head', { title: 'My Documents', csrfToken }) %>
+<%- include('../partials/navbar', { currentUser, activeNav: 'owned' }) %>
+
+<main class="tv-main">
+  <div class="tv-container">
+    <div id="tv-page-alert" class="tv-alert tv-hidden"></div>
+    <div class="tv-page-header">
+      <div>
+        <h1 class="tv-page-title">My Documents</h1>
+        <p class="tv-page-subtitle">Documents uploaded and owned by your account. Private by default until shared.</p>
+      </div>
+      <div class="tv-actions">
+        <button type="button" class="tv-btn tv-btn-primary" data-open-upload-modal>Upload Document</button>
+      </div>
+    </div>
+
+    <div class="tv-card">
+      <% if (ownedDocs.length === 0) { %>
+        <div class="tv-empty">
+          <p style="margin:0 0 0.75rem;">You have not uploaded any documents yet.</p>
+          <a href="/documents/upload" class="tv-btn tv-btn-primary btn-sm">Upload Document</a>
+        </div>
+      <% } else { %>
+        <div class="tv-table-wrap">
+          <table class="tv-table">
+            <thead>
+              <tr>
+                <th>Filename</th>
+                <th>Uploaded (UTC)</th>
+                <th>Size</th>
+                <th>Active Shares</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% ownedDocs.forEach((doc) => { %>
+                <tr>
+                  <td>
+                    <a href="/documents/<%= doc.id %>" style="font-weight:600;"><%= doc.filename %></a>
+                    <div class="tv-mono" style="color:var(--slate-600);"><%= doc.id %></div>
+                  </td>
+                  <td><%= new Date(doc.created_at).toISOString().replace('T', ' ').slice(0, 19) %> UTC</td>
+                  <td><%= formatBytes(doc.file_size) %></td>
+                  <td><span class="tv-badge tv-badge-neutral"><%= doc.shared_count %> active</span></td>
+                  <td>
+                    <div class="tv-actions">
+                      <a href="/documents/<%= doc.id %>" class="tv-btn tv-btn-outline tv-btn-sm">Open</a>
+                      <a href="/api/documents/<%= doc.id %>/download" class="tv-btn tv-btn-outline tv-btn-sm">Download</a>
+                      <button type="button" class="tv-btn tv-btn-navy tv-btn-sm" data-open-share-modal data-doc-id="<%= doc.id %>" data-doc-name="<%= doc.filename %>">Share</button>
+                      <a href="/documents/<%= doc.id %>/permissions" class="tv-btn tv-btn-outline tv-btn-sm">Manage Permissions</a>
+                      <button type="button" class="tv-btn tv-btn-danger tv-btn-sm" data-delete-doc data-doc-id="<%= doc.id %>" data-doc-name="<%= doc.filename %>">Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+
+<%- include('../partials/uploadModal') %>
+<%- include('../partials/shareModal') %>
+<%- include('../partials/footer') %>

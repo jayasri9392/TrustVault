@@ -1,0 +1,38 @@
+<nav class="tv-navbar" aria-label="Primary Navigation">
+  <div class="tv-container tv-navbar-inner">
+    <a class="tv-brand" href="<%= currentUser ? '/dashboard' : '/' %>">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        <path d="M9 12l2 2 4-4"></path>
+      </svg>
+      <span>TrustVault</span>
+    </a>
+
+    <% if (currentUser) { %>
+      <div class="tv-nav-links">
+        <a class="tv-nav-link <%= activeNav === 'dashboard' ? 'active' : '' %>" href="/dashboard">Dashboard</a>
+        <a class="tv-nav-link <%= activeNav === 'owned' ? 'active' : '' %>" href="/documents/owned">My Documents</a>
+        <a class="tv-nav-link <%= activeNav === 'shared' ? 'active' : '' %>" href="/documents/shared">Shared With Me</a>
+        <a class="tv-nav-link <%= activeNav === 'upload' ? 'active' : '' %>" href="/documents/upload">Upload</a>
+        <a class="tv-nav-link <%= activeNav === 'audit' ? 'active' : '' %>" href="/audit">Audit History</a>
+      </div>
+
+      <div class="tv-nav-user">
+        <span class="tv-user-chip">
+          <span><%= currentUser.name %></span>
+          <span class="tv-badge <%= currentUser.role === 'admin' ? 'tv-badge-admin' : 'tv-badge-owner' %>">
+            <%= currentUser.role.toUpperCase() %>
+          </span>
+        </span>
+        <button id="tv-logout-btn" type="button" class="tv-btn tv-btn-outline-light tv-btn-sm">
+          Log out
+        </button>
+      </div>
+    <% } else { %>
+      <div class="tv-nav-links">
+        <a class="tv-nav-link <%= activeNav === 'login' ? 'active' : '' %>" href="/login">Sign in</a>
+        <a class="tv-btn tv-btn-primary tv-btn-sm" href="/register">Create account</a>
+      </div>
+    <% } %>
+  </div>
+</nav>

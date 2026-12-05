@@ -1,0 +1,81 @@
+<%- include('../partials/head', { title: 'Manage Permissions', csrfToken }) %>
+<%- include('../partials/navbar', { currentUser, activeNav: '' }) %>
+
+<main class="tv-main">
+  <div class="tv-container">
+    <div id="tv-page-alert" class="tv-alert tv-hidden"></div>
+
+    <div class="tv-page-header">
+      <div>
+        <h1 class="tv-page-title">Manage Permissions &mdash; <%= doc.filename %></h1>
+        <p class="tv-page-subtitle">Grant, update, or immediately revoke access. Revoked history is preserved for auditing.</p>
+      </div>
+      <div class="tv-actions">
+        <button type="button" class="tv-btn tv-btn-primary" data-open-share-modal data-doc-id="<%= doc.id %>" data-doc-name="<%= doc.filename %>">Grant New Share</button>
+        <a href="/documents/<%= doc.id %>" class="tv-btn tv-btn-outline">Back to Document</a>
+      </div>
+    </div>
+
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <h2 class="tv-card-title">Share Records</h2>
+      </div>
+      <% if (shares.length === 0) { %>
+        <div class="tv-empty">
+          <p style="margin:0 0 0.75rem;">This document is private and has never been shared.</p>
+          <button type="button" class="tv-btn tv-btn-primary btn-sm" data-open-share-modal data-doc-id="<%= doc.id %>" data-doc-name="<%= doc.filename %>">Share With a User</button>
+        </div>
+      <% } else { %>
+        <div class="tv-table-wrap">
+          <table class="tv-table">
+            <thead>
+              <tr>
+                <th>Recipient</th>
+                <th>Status</th>
+                <th>Granted (UTC)</th>
+                <th>Revoked (UTC)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% shares.forEach((share) => { %>
+                <tr>
+                  <td>
+                    <div style="font-weight:600;"><%= share.user ? share.user.name : 'User #' + share.user_id %></div>
+                    <div style="font-size:0.82rem;color:var(--slate-600);"><%= share.user ? share.user.email : '' %></div>
+                  </td>
+                  <td>
+                    <span class="tv-badge <%= share.status === 'REVOKED' ? 'tv-badge-revoked' : share.status === 'DOWNLOAD' ? 'tv-badge-download' : 'tv-badge-view' %>">
+                      <%= share.status %>
+                    </span>
+                  </td>
+                  <td><%= new Date(share.granted_at).toISOString().replace('T', ' ').slice(0, 19) %> UTC</td>
+                  <td>
+                    <%= share.revoked_at ? new Date(share.revoked_at).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : 'Active' %>
+                  </td>
+                  <td>
+                    <% if (!share.revoked_at) { %>
+                      <div class="tv-actions">
+                        <select id="perm-select-<%= share.user_id %>" class="tv-select" style="width:auto;padding:0.32rem 0.55rem;font-size:0.82rem;">
+                          <option value="view" <%= share.permission === 'view' ? 'selected' : '' %>>VIEW</option>
+                          <option value="download" <%= share.permission === 'download' ? 'selected' : '' %>>DOWNLOAD</option>
+                        </select>
+                        <button type="button" class="tv-btn tv-btn-outline tv-btn-sm" data-update-share data-doc-id="<%= doc.id %>" data-user-id="<%= share.user_id %>">Update</button>
+                        <button type="button" class="tv-btn tv-btn-danger tv-btn-sm" data-revoke-share data-doc-id="<%= doc.id %>" data-user-id="<%= share.user_id %>" data-user-email="<%= share.user ? share.user.email : '' %>">Revoke</button>
+                      </div>
+                    <% } else { %>
+                      <span style="font-size:0.82rem;color:var(--slate-600);">Revoked (use Grant New Share to re-invite)</span>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+
+<%- include('../partials/shareModal') %>
+<%- include('../partials/footer') %>

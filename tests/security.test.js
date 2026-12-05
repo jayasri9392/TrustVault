@@ -1,0 +1,172 @@
+require('dotenv').config();
+const request = require('supertest');
+const { createApp } = require('../src/app');
+const { sequelize } = require('../src/models');
+const { verifyAuditChain } = require('../src/services/auditService');
+const { createCsrfClient, registerAndLogin } = require('./helpers/testAuthHelper');
+
+function buildPdf(label) {
+  return Buffer.from(`%PDF-1.4\n% ${label}\n%%EOF`, 'utf8');
+}
+
+describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API Protection', () => {
+  let app;
+  let sessionPool;
+  let alice;
+  let bob;
+  let charlie;
+  let admin;
+  let aliceDoc;
+
+  beforeAll(async () => {
+    await sequelize.authenticate();
+    const built = createApp({ env: 'test', loginRateLimitMax: 100 });
+    app = built.app;
+    sessionPool = built.sessionPool;
+
+    alice = await registerAndLogin(app, {
+      name: 'Alice <script>alert(1)</script>',
+      emailPrefix: 'alice_sec',
+    });
+    bob = await registerAndLogin(app, { name: 'Bob Sec', emailPrefix: 'bob_sec' });
+    charlie = await registerAndLogin(app, { name: 'Charlie Sec', emailPrefix: 'charlie_sec' });
+    admin = await registerAndLogin(app, {
+      name: 'Admin Sec',
+      emailPrefix: 'admin_sec',
+      role: 'admin',
+    });
+
+    const uploadRes = await alice.agent
+      .post('/api/documents')
+      .set('X-CSRF-Token', alice.csrfToken)
+      .attach('file', buildPdf('Sec Assessment Doc'), 'board-report.pdf')
+      .expect(201);
+
+    aliceDoc = uploadRes.body.document;
+
+    await alice.agent
+      .post(`/api/documents/${aliceDoc.id}/shares`)
+      .set('X-CSRF-Token', alice.csrfToken)
+      .send({ email: bob.user.email, permission: 'view' })
+      .expect(201);
+  });
+
+  afterAll(async () => {
+    await sessionPool.end();
+    await sequelize.close();
+  });
+
+  test('Health check reports DB connected and Helmet sets strict CSP without unsafe-inline scripts', async () => {
+    const res = await request(app).get('/health').expect(200);
+    expect(res.body).toEqual({ status: 'ok', database: 'connected' });
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(res.headers['content-security-policy']).not.toContain("script-src 'self' 'unsafe-inline'");
+  });
+
+  test('Public and static asset routes work while private UI pages redirect unauthenticated users to /login', async () => {
+    await request(app).get('/').expect(200);
+    await request(app).get('/login').expect(200);
+    await request(app).get('/register').expect(200);
+    await request(app).get('/public/css/app.css').expect(200);
+    await request(app).get('/public/js/app.js').expect(200);
+
+    const protectedPages = [
+      '/dashboard',
+      '/documents/owned',
+      '/documents/shared',
+      '/documents/upload',
+      `/documents/${aliceDoc.id}`,
+      `/documents/${aliceDoc.id}/permissions`,
+      '/audit',
+    ];
+
+    for (const page of protectedPages) {
+      const res = await request(app).get(page).expect(302);
+      expect(res.headers.location).toBe('/login');
+    }
+  });
+
+  test('Authenticated UI pages render with HTML-escaped output and enforce server-side access on UI routes', async () => {
+    const dashRes = await alice.agent.get('/dashboard').expect(200);
+    expect(dashRes.text).toContain('board-report.pdf');
+    // XSS payload in Alice's name must be HTML-escaped, never raw <script>
+    expect(dashRes.text).not.toContain('<script>alert(1)</script>');
+    expect(dashRes.text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+
+    await alice.agent.get('/documents/owned').expect(200);
+    await alice.agent.get('/documents/shared').expect(200);
+    await alice.agent.get('/documents/upload').expect(200);
+    await alice.agent.get(`/documents/${aliceDoc.id}`).expect(200);
+    await alice.agent.get(`/documents/${aliceDoc.id}/permissions`).expect(200);
+    await alice.agent.get('/audit').expect(200);
+
+    // Bob (VIEW only) can render details page (without download button) but is denied permissions page (403)
+    const bobDetails = await bob.agent.get(`/documents/${aliceDoc.id}`).expect(200);
+    expect(bobDetails.text).toContain('Downloads are disabled and enforced on the server');
+    await bob.agent.get(`/documents/${aliceDoc.id}/permissions`).expect(403);
+
+    // Charlie (no access) gets 404 on both document details and permissions pages
+    await charlie.agent.get(`/documents/${aliceDoc.id}`).expect(404);
+    await charlie.agent.get(`/documents/${aliceDoc.id}/permissions`).expect(404);
+
+    // Admin can open document details and permissions
+    await admin.agent.get(`/documents/${aliceDoc.id}/permissions`).expect(200);
+  });
+
+  test('All private REST API endpoints reject unauthenticated callers', async () => {
+    const { agent, csrfToken } = await createCsrfClient(app);
+
+    await agent.get('/api/auth/me').expect(401);
+    await agent.get('/api/users/search?email=alice').expect(401);
+    await agent.get('/api/documents/owned').expect(401);
+    await agent.get('/api/documents/shared').expect(401);
+    await agent.get(`/api/documents/${aliceDoc.id}`).expect(401);
+    await agent.get(`/api/documents/${aliceDoc.id}/view`).expect(401);
+    await agent.get(`/api/documents/${aliceDoc.id}/download`).expect(401);
+    await agent.get(`/api/documents/${aliceDoc.id}/shares`).expect(401);
+    await agent.get(`/api/documents/${aliceDoc.id}/audit`).expect(401);
+    await agent.get('/api/audit').expect(401);
+    await agent.get('/api/audit/verify').expect(401);
+
+    await agent
+      .post(`/api/documents/${aliceDoc.id}/shares`)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ email: charlie.user.email, permission: 'view' })
+      .expect(401);
+
+    await agent
+      .delete(`/api/documents/${aliceDoc.id}`)
+      .set('X-CSRF-Token', csrfToken)
+      .expect(401);
+  });
+
+  test('SQL injection payloads in parameters, search queries, and audit filters are safely neutralized', async () => {
+    const sqliId = encodeURIComponent("' OR '1'='1");
+    await charlie.agent.get(`/api/documents/${sqliId}`).expect(404);
+    await charlie.agent.get(`/api/documents/${sqliId}/view`).expect(404);
+    await charlie.agent.get(`/api/documents/${sqliId}/download`).expect(404);
+    await charlie.agent.get(`/api/documents/${sqliId}/audit`).expect(404);
+
+    // LIKE wildcard / SQLi attempt in user search
+    const searchRes = await alice.agent
+      .get(`/api/users/search?email=${encodeURIComponent("%%%' OR 1=1--")}`)
+      .expect(200);
+    expect(searchRes.body.users).toEqual([]);
+
+    // Invalid action filter ignored safely
+    const auditRes = await alice.agent
+      .get(`/api/audit?action=${encodeURIComponent("UPLOAD' OR 1=1--")}`)
+      .expect(200);
+    expect(Array.isArray(auditRes.body.entries)).toBe(true);
+
+    // Uploaded confidential files are never served statically under /public
+    await alice.agent.get('/public/board-report.pdf').expect(404);
+  });
+
+  test('Final audit hash-chain integrity check passes across full test suite', async () => {
+    const result = await verifyAuditChain();
+    expect(result.valid).toBe(true);
+    expect(result.invalidEntries).toEqual([]);
+  });
+});

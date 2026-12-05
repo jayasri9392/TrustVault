@@ -1,0 +1,34 @@
+<%- include('../partials/head', { title: 'Upload Document', csrfToken }) %>
+<%- include('../partials/navbar', { currentUser, activeNav: 'upload' }) %>
+
+<main class="tv-main">
+  <div class="tv-container" style="max-width:680px;">
+    <div class="tv-page-header">
+      <div>
+        <h1 class="tv-page-title">Upload Confidential Document</h1>
+        <p class="tv-page-subtitle">Files are verified by magic-byte signature and stored privately in PostgreSQL BYTEA.</p>
+      </div>
+    </div>
+
+    <div class="tv-card">
+      <div class="tv-card-body">
+        <div id="tv-upload-alert" class="tv-alert tv-hidden"></div>
+        <form id="tv-upload-page-form">
+          <div class="tv-form-group">
+            <label class="tv-label" for="tv-page-file">Document File</label>
+            <input id="tv-page-file" name="file" type="file" class="tv-input" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" required />
+            <p class="tv-help-text">
+              Accepted formats: PDF, DOCX, TXT, PNG, JPG/JPEG. Maximum size: 10 MB. Private to your account by default.
+            </p>
+          </div>
+          <div class="tv-actions">
+            <button type="submit" class="tv-btn tv-btn-primary">Upload Confidential File</button>
+            <a href="/dashboard" class="tv-btn tv-btn-outline">Back to Dashboard</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</main>
+
+<%- include('../partials/footer') %>

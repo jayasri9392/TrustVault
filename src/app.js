@@ -5,12 +5,13 @@ const { sequelize } = require('./models');
 const { createSessionMiddleware } = require('./config/session');
 const { csrfProtection } = require('./middleware/csrf');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+const requireAuth = require('./middleware/requireAuth');
+const shareController = require('./controllers/shareController');
 const createAuthRouter = require('./routes/authRoutes');
 const createDocumentRouter = require('./routes/documentRoutes');
 const createShareRouter = require('./routes/shareRoutes');
 const createAuditRouter = require('./routes/auditRoutes');
-const requireAuth = require('./middleware/requireAuth');
-const shareController = require('./controllers/shareController');
+const createViewRouter = require('./routes/viewRoutes');
 
 function createApp({ env = process.env.NODE_ENV || 'development', sessionTtlMs, loginRateLimitMax } = {}) {
   const app = express();
@@ -30,12 +31,16 @@ function createApp({ env = process.env.NODE_ENV || 'development', sessionTtlMs, 
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:'],
-          objectSrc: ["'none'"],
+          frameSrc: ["'self'"],
+          objectSrc: ["'self'"],
           frameAncestors: ["'self'"],
         },
       },
     })
   );
+
+  // Static assets only (CSS/JS/images) — never user-uploaded documents
+  app.use('/public', express.static(path.join(__dirname, 'public')));
 
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
@@ -61,6 +66,8 @@ function createApp({ env = process.env.NODE_ENV || 'development', sessionTtlMs, 
   app.use('/api/documents', createDocumentRouter());
   app.use('/api/documents', createShareRouter());
   app.use('/api', createAuditRouter());
+
+  app.use('/', createViewRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

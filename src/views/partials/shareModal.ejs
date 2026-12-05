@@ -1,0 +1,32 @@
+<div id="tv-share-modal" class="tv-modal-backdrop tv-hidden" role="dialog" aria-modal="true" aria-labelledby="tv-share-modal-title">
+  <div class="tv-modal">
+    <div class="tv-modal-header">
+      <h3 id="tv-share-modal-title" style="margin:0;font-size:1.05rem;">
+        Share: <span id="tv-share-doc-name">Document</span>
+      </h3>
+      <button type="button" class="tv-btn tv-btn-outline tv-btn-sm" data-close-share-modal>&times;</button>
+    </div>
+    <div class="tv-modal-body">
+      <div id="tv-share-alert" class="tv-alert tv-hidden"></div>
+      <form id="tv-share-form">
+        <input type="hidden" id="tv-share-doc-id" value="" />
+        <div class="tv-form-group">
+          <label class="tv-label" for="tv-share-email">Recipient Email</label>
+          <input id="tv-share-email" type="email" class="tv-input" placeholder="Search registered user by email..." autocomplete="off" required />
+          <div id="tv-share-search-results" class="tv-search-results tv-hidden"></div>
+        </div>
+        <div class="tv-form-group">
+          <label class="tv-label" for="tv-share-permission">Permission Level</label>
+          <select id="tv-share-permission" class="tv-select">
+            <option value="view">VIEW — Open and read inline only (download blocked)</option>
+            <option value="download">DOWNLOAD — Open, read, and download file</option>
+          </select>
+        </div>
+        <div class="tv-actions" style="justify-content:flex-end;">
+          <button type="button" class="tv-btn tv-btn-outline" data-close-share-modal>Cancel</button>
+          <button type="submit" class="tv-btn tv-btn-primary">Grant Access</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

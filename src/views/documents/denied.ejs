@@ -1,0 +1,20 @@
+<%- include('../partials/head', { title: heading || 'Access Denied', csrfToken }) %>
+<%- include('../partials/navbar', { currentUser, activeNav: '' }) %>
+
+<main class="tv-main">
+  <div class="tv-container" style="max-width:620px;">
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <h1 class="tv-card-title"><%= heading || 'Access Denied' %></h1>
+      </div>
+      <div class="tv-card-body">
+        <div class="tv-alert tv-alert-error">
+          <%= message || 'You do not have permission to access this resource, or your access was revoked.' %>
+        </div>
+        <a href="/dashboard" class="tv-btn tv-btn-primary">Return to Dashboard</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<%- include('../partials/footer') %>

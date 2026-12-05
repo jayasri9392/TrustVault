@@ -13,6 +13,37 @@ async function upload(req, res, next) {
   }
 }
 
+async function listOwned(req, res, next) {
+  try {
+    const documents = await documentService.listOwnedDocuments(req.user.id);
+    return res.status(200).json({ documents });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function listShared(req, res, next) {
+  try {
+    const documents = await documentService.listSharedWithMeDocuments(req.user.id);
+    return res.status(200).json({ documents });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function getMetadata(req, res) {
+  const { document, level } = req.documentAccess;
+  return res.status(200).json({
+    document: {
+      ...documentService.serializeDocumentMetadata(document),
+      permission: level,
+    },
+  });
+}
+
 module.exports = {
   upload,
+  listOwned,
+  listShared,
+  getMetadata,
 };

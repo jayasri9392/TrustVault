@@ -1,10 +1,11 @@
 const crypto = require('crypto');
-const { sequelize, Document } = require('../models');
+const { Op, fn, col } = require('sequelize');
+const { sequelize, Document, Share, User } = require('../models');
 const { validateUploadedFile } = require('./fileService');
 const { logEvent, AUDIT_ACTIONS } = require('./auditService');
 
 function serializeDocumentMetadata(doc) {
-  return {
+  const payload = {
     id: doc.id,
     owner_id: doc.owner_id,
     filename: doc.filename,
@@ -12,6 +13,16 @@ function serializeDocumentMetadata(doc) {
     file_size: doc.file_size,
     created_at: doc.created_at,
   };
+
+  if (doc.owner) {
+    payload.owner = {
+      id: doc.owner.id,
+      name: doc.owner.name,
+      email: doc.owner.email,
+    };
+  }
+
+  return payload;
 }
 
 async function uploadDocument(ownerId, file) {
@@ -39,7 +50,72 @@ async function uploadDocument(ownerId, file) {
   return serializeDocumentMetadata(created);
 }
 
+async function listOwnedDocuments(ownerId) {
+  const docs = await Document.findAll({
+    where: { owner_id: ownerId },
+    order: [['created_at', 'DESC']],
+  });
+
+  if (docs.length === 0) {
+    return [];
+  }
+
+  const docIds = docs.map((d) => d.id);
+  const shareCounts = await Share.findAll({
+    attributes: ['document_id', [fn('COUNT', col('id')), 'active_count']],
+    where: {
+      document_id: { [Op.in]: docIds },
+      revoked_at: { [Op.is]: null },
+    },
+    group: ['document_id'],
+    raw: true,
+  });
+
+  const countMap = new Map();
+  for (const row of shareCounts) {
+    countMap.set(row.document_id, Number(row.active_count));
+  }
+
+  return docs.map((doc) => ({
+    ...serializeDocumentMetadata(doc),
+    shared_count: countMap.get(doc.id) || 0,
+    permission: 'OWNER',
+  }));
+}
+
+async function listSharedWithMeDocuments(userId) {
+  const shares = await Share.findAll({
+    where: {
+      user_id: userId,
+      revoked_at: { [Op.is]: null },
+    },
+    include: [
+      {
+        model: Document,
+        as: 'document',
+        required: true,
+        include: [
+          {
+            model: User,
+            as: 'owner',
+            attributes: ['id', 'name', 'email'],
+          },
+        ],
+      },
+    ],
+    order: [['granted_at', 'DESC']],
+  });
+
+  return shares.map((share) => ({
+    ...serializeDocumentMetadata(share.document),
+    permission: share.permission.toUpperCase(),
+    granted_at: share.granted_at,
+  }));
+}
+
 module.exports = {
   uploadDocument,
+  listOwnedDocuments,
+  listSharedWithMeDocuments,
   serializeDocumentMetadata,
 };

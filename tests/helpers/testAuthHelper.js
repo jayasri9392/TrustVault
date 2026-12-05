@@ -1,4 +1,5 @@
 const request = require('supertest');
+const { User } = require('../../src/models');
 
 function uniqueEmail(prefix) {
   const rand = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -14,7 +15,10 @@ async function createCsrfClient(app) {
   };
 }
 
-async function registerAndLogin(app, { name, emailPrefix = 'user', password = 'StrongPassword123' }) {
+async function registerAndLogin(
+  app,
+  { name, emailPrefix = 'user', password = 'StrongPassword123', role = 'user' }
+) {
   const { agent, csrfToken } = await createCsrfClient(app);
   const email = uniqueEmail(emailPrefix);
 
@@ -28,6 +32,10 @@ async function registerAndLogin(app, { name, emailPrefix = 'user', password = 'S
       confirmPassword: password,
     })
     .expect(201);
+
+  if (role === 'admin') {
+    await User.update({ role: 'admin' }, { where: { id: regRes.body.user.id } });
+  }
 
   const loginRes = await agent
     .post('/api/auth/login')

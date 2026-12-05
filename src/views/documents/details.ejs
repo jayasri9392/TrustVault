@@ -35,31 +35,74 @@
 
     <% if (!canDownload) { %>
       <div class="tv-alert tv-alert-info">
-        You have <strong>VIEW</strong> permission on this document. Downloads are disabled and enforced on the server.
+        You have <strong>VIEW</strong> permission on this document. Download and print controls are disabled in the viewer,
+        and direct downloads are blocked on the server. <em>Note: hiding viewer controls does not prevent screen capture or device-level copying of displayed content.</em>
       </div>
     <% } %>
 
     <div class="tv-card">
       <div class="tv-card-header">
         <h2 class="tv-card-title">Secure Document Viewer</h2>
-        <a href="/api/documents/<%= doc.id %>/view" target="_blank" rel="noopener" class="tv-btn tv-btn-outline tv-btn-sm">Open Raw Inline Stream</a>
+        <% if (canDownload) { %>
+          <a href="/api/documents/<%= doc.id %>/view" target="_blank" rel="noopener" class="tv-btn tv-btn-outline tv-btn-sm">Open Raw Inline Stream</a>
+        <% } else { %>
+          <span class="tv-badge tv-badge-view">VIEW-ONLY RESTRICTED VIEWER</span>
+        <% } %>
       </div>
       <div class="tv-card-body">
-        <% if (doc.mime_type.startsWith('image/')) { %>
-          <div style="text-align:center;">
-            <img src="/api/documents/<%= doc.id %>/view" alt="<%= doc.filename %>" style="max-width:100%;max-height:600px;border-radius:8px;border:1px solid var(--slate-200);" />
+        <% if (!canDownload) { %>
+          <div id="tv-viewer-notice" class="tv-alert tv-alert-info tv-hidden"></div>
+          <div class="tv-print-blocked-notice">
+            Printing is disabled for VIEW-only documents.
           </div>
-        <% } else if (doc.mime_type === 'application/pdf' || doc.mime_type === 'text/plain') { %>
-          <iframe class="tv-viewer-frame" src="/api/documents/<%= doc.id %>/view" title="Document Preview"></iframe>
+
+          <% if (doc.mime_type === 'application/pdf') { %>
+            <div id="tv-restricted-pdf-viewer" class="tv-restricted-viewer" data-doc-id="<%= doc.id %>">
+              <div class="tv-viewer-toolbar">
+                <div class="tv-actions">
+                  <button id="tv-pdf-prev" type="button" class="tv-btn tv-btn-outline-light tv-btn-sm" disabled>Previous</button>
+                  <span id="tv-pdf-page-label">Page &ndash; of &ndash;</span>
+                  <button id="tv-pdf-next" type="button" class="tv-btn tv-btn-outline-light tv-btn-sm" disabled>Next</button>
+                </div>
+                <div class="tv-actions">
+                  <button id="tv-pdf-zoom-out" type="button" class="tv-btn tv-btn-outline-light tv-btn-sm">-</button>
+                  <span id="tv-pdf-zoom-label">120%</span>
+                  <button id="tv-pdf-zoom-in" type="button" class="tv-btn tv-btn-outline-light tv-btn-sm">+</button>
+                </div>
+              </div>
+              <div id="tv-pdf-status" class="tv-alert tv-alert-info" style="margin:1rem;">Loading PDF pages securely...</div>
+              <div id="tv-pdf-pages" class="tv-pdf-pages"></div>
+            </div>
+          <% } else if (doc.mime_type === 'text/plain') { %>
+            <div id="tv-restricted-text-viewer" class="tv-restricted-viewer" data-doc-id="<%= doc.id %>">
+              <pre id="tv-text-content" class="tv-text-viewer">Loading document...</pre>
+            </div>
+          <% } else if (doc.mime_type.startsWith('image/')) { %>
+            <div id="tv-restricted-image-viewer" class="tv-restricted-viewer" style="text-align:center;padding:1rem;">
+              <img src="/api/documents/<%= doc.id %>/view" alt="<%= doc.filename %>" draggable="false" style="max-width:100%;max-height:600px;border-radius:8px;border:1px solid var(--slate-200);" />
+            </div>
+          <% } else { %>
+            <div class="tv-empty">
+              <p style="margin:0;">
+                Inline preview is not supported for <span class="tv-mono"><%= doc.mime_type %></span> files, and your VIEW-only permission does not permit downloading.
+              </p>
+            </div>
+          <% } %>
         <% } else { %>
-          <div class="tv-empty">
-            <p style="margin:0 0 0.75rem;">
-              Inline browser rendering is not supported for <span class="tv-mono"><%= doc.mime_type %></span> files.
-            </p>
-            <% if (canDownload) { %>
+          <% if (doc.mime_type.startsWith('image/')) { %>
+            <div style="text-align:center;">
+              <img src="/api/documents/<%= doc.id %>/view" alt="<%= doc.filename %>" style="max-width:100%;max-height:600px;border-radius:8px;border:1px solid var(--slate-200);" />
+            </div>
+          <% } else if (doc.mime_type === 'application/pdf' || doc.mime_type === 'text/plain') { %>
+            <iframe class="tv-viewer-frame" src="/api/documents/<%= doc.id %>/view" title="Document Preview"></iframe>
+          <% } else { %>
+            <div class="tv-empty">
+              <p style="margin:0 0 0.75rem;">
+                Inline browser rendering is not supported for <span class="tv-mono"><%= doc.mime_type %></span> files.
+              </p>
               <a href="/api/documents/<%= doc.id %>/download" class="tv-btn tv-btn-primary btn-sm">Download Document</a>
-            <% } %>
-          </div>
+            </div>
+          <% } %>
         <% } %>
       </div>
     </div>
@@ -104,4 +147,7 @@
 </main>
 
 <%- include('../partials/shareModal') %>
+<% if (!canDownload) { %>
+  <script type="module" src="/public/js/pdfViewer.js"></script>
+<% } %>
 <%- include('../partials/footer') %>

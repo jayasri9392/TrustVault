@@ -35,6 +35,7 @@ function createApp({ env = process.env.NODE_ENV || 'development', sessionTtlMs, 
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:'],
+          workerSrc: ["'self'"],
           frameSrc: ["'self'"],
           objectSrc: ["'self'"],
           frameAncestors: ["'self'"],
@@ -43,7 +44,11 @@ function createApp({ env = process.env.NODE_ENV || 'development', sessionTtlMs, 
     })
   );
 
-  // Static assets only (CSS/JS/images) — never user-uploaded documents
+  // Static assets only (CSS/JS/images + bundled PDF.js viewer) — never user-uploaded documents
+  app.use(
+    '/public/vendor/pdfjs',
+    express.static(path.join(__dirname, '..', 'node_modules', 'pdfjs-dist', 'legacy', 'build'))
+  );
   app.use('/public', express.static(path.join(__dirname, 'public')));
 
   app.use(express.json({ limit: '1mb' }));

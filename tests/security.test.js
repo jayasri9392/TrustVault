@@ -62,6 +62,7 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     expect(res.body).toEqual({ status: 'ok', database: 'connected' });
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(res.headers['content-security-policy']).toContain("worker-src 'self'");
     expect(res.headers['content-security-policy']).not.toContain("script-src 'self' 'unsafe-inline'");
   });
 
@@ -71,6 +72,9 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     await request(app).get('/register').expect(200);
     await request(app).get('/public/css/app.css').expect(200);
     await request(app).get('/public/js/app.js').expect(200);
+    await request(app).get('/public/js/pdfViewer.js').expect(200);
+    await request(app).get('/public/vendor/pdfjs/pdf.min.mjs').expect(200);
+    await request(app).get('/public/vendor/pdfjs/pdf.worker.min.mjs').expect(200);
 
     const protectedPages = [
       '/dashboard',
@@ -98,14 +102,47 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     await alice.agent.get('/documents/owned').expect(200);
     await alice.agent.get('/documents/shared').expect(200);
     await alice.agent.get('/documents/upload').expect(200);
-    await alice.agent.get(`/documents/${aliceDoc.id}`).expect(200);
+    const aliceDetails = await alice.agent.get(`/documents/${aliceDoc.id}`).expect(200);
+    expect(aliceDetails.text).toContain('Download File');
+    expect(aliceDetails.text).toContain('Open Raw Inline Stream');
+    expect(aliceDetails.text).toContain(`<iframe class="tv-viewer-frame" src="/api/documents/${aliceDoc.id}/view"`);
+
     await alice.agent.get(`/documents/${aliceDoc.id}/permissions`).expect(200);
     await alice.agent.get('/audit').expect(200);
 
-    // Bob (VIEW only) can render details page (without download button) but is denied permissions page (403)
+    // Bob (VIEW only) gets restricted canvas viewer (no native PDF iframe, no Download File, no raw stream link)
     const bobDetails = await bob.agent.get(`/documents/${aliceDoc.id}`).expect(200);
-    expect(bobDetails.text).toContain('Downloads are disabled and enforced on the server');
+    expect(bobDetails.text).toContain('id="tv-restricted-pdf-viewer"');
+    expect(bobDetails.text).toContain('/public/js/pdfViewer.js');
+    expect(bobDetails.text).toContain('Download and print controls are disabled in the viewer');
+    expect(bobDetails.text).not.toContain('Download File');
+    expect(bobDetails.text).not.toContain('Open Raw Inline Stream');
+    expect(bobDetails.text).not.toContain('<iframe');
     await bob.agent.get(`/documents/${aliceDoc.id}/permissions`).expect(403);
+
+    // Bob can still view inline stream via API (required by restricted canvas viewer) but cannot download
+    await bob.agent.get(`/api/documents/${aliceDoc.id}/view`).expect(200);
+    await bob.agent.get(`/api/documents/${aliceDoc.id}/download`).expect(403);
+
+    // Upgrade Bob to DOWNLOAD -> viewer now restores full download & native frame controls
+    await alice.agent
+      .patch(`/api/documents/${aliceDoc.id}/shares/${bob.user.id}`)
+      .set('X-CSRF-Token', alice.csrfToken)
+      .send({ permission: 'download' })
+      .expect(200);
+
+    const bobDownloadDetails = await bob.agent.get(`/documents/${aliceDoc.id}`).expect(200);
+    expect(bobDownloadDetails.text).toContain('Download File');
+    expect(bobDownloadDetails.text).toContain('Open Raw Inline Stream');
+    expect(bobDownloadDetails.text).toContain(`<iframe class="tv-viewer-frame" src="/api/documents/${aliceDoc.id}/view"`);
+    await bob.agent.get(`/api/documents/${aliceDoc.id}/download`).expect(200);
+
+    // Restore Bob back to VIEW for clean test isolation
+    await alice.agent
+      .patch(`/api/documents/${aliceDoc.id}/shares/${bob.user.id}`)
+      .set('X-CSRF-Token', alice.csrfToken)
+      .send({ permission: 'view' })
+      .expect(200);
 
     // Charlie (no access) gets 404 on both document details and permissions pages
     await charlie.agent.get(`/documents/${aliceDoc.id}`).expect(404);

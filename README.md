@@ -47,6 +47,7 @@ TrustVault/
 ├── migrations/                   # Versioned PostgreSQL tables, constraints, indexes & triggers
 ├── scripts/
 │   ├── init-databases.js         # Creates dev and test PostgreSQL databases
+│   ├── migrate.js                # Production-safe SequelizeMeta migration runner
 │   └── db-check.js               # Verifies PostgreSQL connection and UTC clock
 ├── src/
 │   ├── app.js                    # Express app, Helmet CSP, sessions, CSRF & route mounting
@@ -110,7 +111,7 @@ Key variables:
 - `DATABASE_URL` / `TEST_DATABASE_URL` (or discrete `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_TEST_NAME`, `DB_USER`, `DB_PASSWORD`)
 - `DB_SSL`: `false` locally, `true` in production
 - `SESSION_SECRET`: Random 32+ character string (required in production)
-- `AUDIT_HMAC_SECRET`: Optional HMAC secret for checkpoint signing
+- `AUDIT_HMAC_SECRET`: Random 32+ character HMAC secret for audit checkpoint signing (required in production)
 - `MAX_UPLOAD_SIZE_BYTES`: `10485760` (10 MB)
 - `BCRYPT_COST`: `12`
 
@@ -196,7 +197,7 @@ See [THREATS.md](THREATS.md) for the full attack-to-control-to-test matrix and [
 1. Push the private GitHub repository (`jayasri9392/TrustVault`).
 2. In Render, choose **New -> Blueprint** (using `render.yaml`) or create a **Web Service** + **PostgreSQL** database manually.
 3. Configure environment variables (`NODE_ENV=production`, `DATABASE_URL`, `SESSION_SECRET`, `AUDIT_HMAC_SECRET`, `DB_SSL=true`).
-4. Set Build Command: `npm install` and Start Command: `npx sequelize-cli db:migrate && npm start`.
+4. Set Build Command: `npm ci --omit=dev` and Start Command: `node scripts/migrate.js && npm start`.
 5. Set Health Check Path to `/health` and verify HTTPS, registration/login, private upload persistence across restarts, and G1–G5 behavior on the live URL.
 
 ---

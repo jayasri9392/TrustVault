@@ -2,7 +2,8 @@ const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const { sequelize } = require('./models');
-const { createSessionMiddleware } = require('./config/session');
+const { createSessionMiddleware, resolveSessionSecret } = require('./config/session');
+const { resolveAuditHmacSecret } = require('./services/auditService');
 const { csrfProtection } = require('./middleware/csrf');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const requireAuth = require('./middleware/requireAuth');
@@ -14,6 +15,9 @@ const createAuditRouter = require('./routes/auditRoutes');
 const createViewRouter = require('./routes/viewRoutes');
 
 function createApp({ env = process.env.NODE_ENV || 'development', sessionTtlMs, loginRateLimitMax } = {}) {
+  resolveSessionSecret(env);
+  resolveAuditHmacSecret(env);
+
   const app = express();
 
   if (env === 'production') {

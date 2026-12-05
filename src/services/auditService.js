@@ -39,13 +39,33 @@ function computeEntryHash({
   return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
 }
 
-function computeCheckpointHmac(latestHash, totalEntries) {
+function resolveAuditHmacSecret(env = process.env.NODE_ENV || 'development') {
   const secret = process.env.AUDIT_HMAC_SECRET;
-  if (!secret || secret.includes('REPLACE_WITH_') || secret.trim().length < 16) {
+  const isValid =
+    typeof secret === 'string' &&
+    secret.trim().length >= 32 &&
+    !secret.includes('REPLACE_WITH_');
+
+  if (isValid) {
+    return secret.trim();
+  }
+
+  if (env === 'production') {
+    throw new Error(
+      'AUDIT_HMAC_SECRET must be configured with at least 32 random characters in production.'
+    );
+  }
+
+  return null;
+}
+
+function computeCheckpointHmac(latestHash, totalEntries) {
+  const secret = resolveAuditHmacSecret('development');
+  if (!secret) {
     return null;
   }
   return crypto
-    .createHmac('sha256', secret.trim())
+    .createHmac('sha256', secret)
     .update(`${totalEntries}:${latestHash}`, 'utf8')
     .digest('hex');
 }
@@ -291,6 +311,7 @@ module.exports = {
   GENESIS_HASH,
   AUDIT_ACTIONS,
   computeEntryHash,
+  resolveAuditHmacSecret,
   logEvent,
   verifyAuditChain,
   getDocumentAuditLogs,

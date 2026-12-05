@@ -3,8 +3,8 @@ services:
     name: trustvault
     runtime: node
     plan: free
-    buildCommand: npm install
-    startCommand: npx sequelize-cli db:migrate && npm start
+    buildCommand: npm ci --omit=dev
+    startCommand: node scripts/migrate.js && npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV

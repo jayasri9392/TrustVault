@@ -2,7 +2,8 @@ require('dotenv').config();
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const { sequelize } = require('../src/models');
-const { verifyAuditChain } = require('../src/services/auditService');
+const { verifyAuditChain, resolveAuditHmacSecret } = require('../src/services/auditService');
+const { resolveSessionSecret } = require('../src/config/session');
 const { createCsrfClient, registerAndLogin } = require('./helpers/testAuthHelper');
 
 function buildPdf(label) {
@@ -162,6 +163,33 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
 
     // Uploaded confidential files are never served statically under /public
     await alice.agent.get('/public/board-report.pdf').expect(404);
+  });
+
+  test('Production secret validation fails closed when SESSION_SECRET or AUDIT_HMAC_SECRET is missing or placeholder', () => {
+    const prevSession = process.env.SESSION_SECRET;
+    const prevHmac = process.env.AUDIT_HMAC_SECRET;
+
+    try {
+      process.env.SESSION_SECRET = 'REPLACE_WITH_LONG_RANDOM_SESSION_SECRET';
+      expect(() => resolveSessionSecret('production')).toThrow(/SESSION_SECRET/);
+
+      process.env.SESSION_SECRET = 'a'.repeat(48);
+      expect(resolveSessionSecret('production')).toBe('a'.repeat(48));
+
+      process.env.AUDIT_HMAC_SECRET = 'REPLACE_WITH_OPTIONAL_CHECKPOINT_HMAC_SECRET';
+      expect(() => resolveAuditHmacSecret('production')).toThrow(/AUDIT_HMAC_SECRET/);
+
+      delete process.env.AUDIT_HMAC_SECRET;
+      expect(() => resolveAuditHmacSecret('production')).toThrow(/AUDIT_HMAC_SECRET/);
+
+      process.env.AUDIT_HMAC_SECRET = 'b'.repeat(48);
+      expect(resolveAuditHmacSecret('production')).toBe('b'.repeat(48));
+    } finally {
+      if (prevSession === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = prevSession;
+      if (prevHmac === undefined) delete process.env.AUDIT_HMAC_SECRET;
+      else process.env.AUDIT_HMAC_SECRET = prevHmac;
+    }
   });
 
   test('Final audit hash-chain integrity check passes across full test suite', async () => {

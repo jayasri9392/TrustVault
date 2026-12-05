@@ -1,13 +1,24 @@
 require('dotenv').config();
 const { Sequelize } = require('sequelize');
 
+function isConfiguredUri(uri) {
+  return Boolean(
+    uri &&
+      typeof uri === 'string' &&
+      uri.trim() !== '' &&
+      !uri.includes('YOUR_DB_USER') &&
+      !uri.includes('YOUR_DB_PASSWORD')
+  );
+}
+
 function buildDbConfig(env = process.env.NODE_ENV || 'development') {
   const isTest = env === 'test';
   const isProduction = env === 'production';
 
-  const connectionUri = isTest
+  const rawUri = isTest
     ? process.env.TEST_DATABASE_URL
     : process.env.DATABASE_URL;
+  const connectionUri = isConfiguredUri(rawUri) ? rawUri : null;
 
   const useSsl = process.env.DB_SSL === 'true' || isProduction;
   const dialectOptions = useSsl

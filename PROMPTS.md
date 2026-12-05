@@ -19,4 +19,4 @@ This document records genuine AI-assisted engineering interactions, security and
   - Kept `audit_log.document_id` as an indexed `UUID` column without a cascading/restricting FK to `documents(id)` so deleting a document row and its `BYTEA` payload cleans up `shares` (`ON DELETE CASCADE`) while leaving historical `audit_log` rows and their hash chain intact.
   - Added a `BEFORE TRUNCATE` statement-level trigger in `migrations/20261205000004-create-audit-log.js` in addition to `BEFORE UPDATE OR DELETE`.
   - Upgraded `multer` in `package.json` from `^1.4.5-lts.1` to `^2.0.0`.
-- **GitHub commit link:** *(Pending initial push to private GitHub repository)*
+- **GitHub commit link:** [`fdf7588`](https://github.com/jayasri9392/TrustVault/commit/fdf758867a39364aa93812677198c38e932aab1c)

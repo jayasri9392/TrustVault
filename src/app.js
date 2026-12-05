@@ -8,6 +8,7 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const createAuthRouter = require('./routes/authRoutes');
 const createDocumentRouter = require('./routes/documentRoutes');
 const createShareRouter = require('./routes/shareRoutes');
+const createAuditRouter = require('./routes/auditRoutes');
 const requireAuth = require('./middleware/requireAuth');
 const shareController = require('./controllers/shareController');
 
@@ -59,6 +60,7 @@ function createApp({ env = process.env.NODE_ENV || 'development', sessionTtlMs, 
   app.get('/api/users/search', requireAuth, shareController.searchUsers);
   app.use('/api/documents', createDocumentRouter());
   app.use('/api/documents', createShareRouter());
+  app.use('/api', createAuditRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

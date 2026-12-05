@@ -1,5 +1,6 @@
 const crypto = require('crypto');
-const { sequelize, AuditLog } = require('../models');
+const { Op } = require('sequelize');
+const { sequelize, AuditLog, Document, User } = require('../models');
 
 const GENESIS_HASH = '0'.repeat(64);
 const AUDIT_LOCK_KEY = 9042026;
@@ -15,6 +16,8 @@ const AUDIT_ACTIONS = Object.freeze({
   DOWNLOAD: 'DOWNLOAD',
   DELETE: 'DELETE',
 });
+
+const VALID_FILTER_ACTIONS = new Set(Object.values(AUDIT_ACTIONS));
 
 function computeEntryHash({
   prevHash,
@@ -34,6 +37,17 @@ function computeEntryHash({
   ]);
 
   return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
+}
+
+function computeCheckpointHmac(latestHash, totalEntries) {
+  const secret = process.env.AUDIT_HMAC_SECRET;
+  if (!secret || secret.includes('REPLACE_WITH_') || secret.trim().length < 16) {
+    return null;
+  }
+  return crypto
+    .createHmac('sha256', secret.trim())
+    .update(`${totalEntries}:${latestHash}`, 'utf8')
+    .digest('hex');
 }
 
 function resolveActorId(actor) {
@@ -98,13 +112,14 @@ async function logEvent(actor, action, documentId = null, targetUser = null, opt
   return sequelize.transaction(async (t) => appendAuditEntry(payload, t));
 }
 
-async function verifyAuditChain() {
+async function verifyAuditChain(options = {}) {
   const entries = await AuditLog.findAll({
     order: [
       ['created_at', 'ASC'],
       ['id', 'ASC'],
     ],
     raw: true,
+    transaction: options.transaction,
   });
 
   let expectedPrevHash = GENESIS_HASH;
@@ -131,7 +146,7 @@ async function verifyAuditChain() {
 
     if (issues.length > 0) {
       invalidEntries.push({
-        id: entry.id,
+        id: Number(entry.id),
         issues,
       });
     }
@@ -139,11 +154,137 @@ async function verifyAuditChain() {
     expectedPrevHash = entry.entry_hash;
   }
 
+  const latestHash = entries.length > 0 ? entries[entries.length - 1].entry_hash : GENESIS_HASH;
+
   return {
     valid: invalidEntries.length === 0,
     totalEntries: entries.length,
     invalidEntries,
+    latestHash,
+    checkpointHmac: computeCheckpointHmac(latestHash, entries.length),
+    verifiedAt: new Date().toISOString(),
   };
+}
+
+function normalizeActionFilter(action) {
+  if (!action || typeof action !== 'string') {
+    return null;
+  }
+  const upper = action.trim().toUpperCase();
+  return VALID_FILTER_ACTIONS.has(upper) ? upper : null;
+}
+
+async function attachDocumentNames(rows) {
+  const docIds = [...new Set(rows.map((r) => r.document_id).filter(Boolean))];
+  if (docIds.length === 0) {
+    return new Map();
+  }
+  const docs = await Document.findAll({
+    attributes: ['id', 'filename'],
+    where: { id: { [Op.in]: docIds } },
+    raw: true,
+  });
+  const map = new Map();
+  for (const d of docs) {
+    map.set(d.id, d.filename);
+  }
+  return map;
+}
+
+function formatAuditRow(row, docNameMap) {
+  return {
+    id: Number(row.id),
+    actor: row.actor
+      ? { id: row.actor.id, name: row.actor.name, email: row.actor.email }
+      : null,
+    action: row.action,
+    document_id: row.document_id,
+    document_filename: row.document_id ? docNameMap.get(row.document_id) || '(Deleted document)' : null,
+    target_user: row.targetUser
+      ? { id: row.targetUser.id, name: row.targetUser.name, email: row.targetUser.email }
+      : null,
+    created_at: row.created_at,
+    prev_hash: row.prev_hash,
+    entry_hash: row.entry_hash,
+  };
+}
+
+async function getDocumentAuditLogs({ documentId, actionFilter }) {
+  const where = { document_id: documentId };
+  const normalizedAction = normalizeActionFilter(actionFilter);
+  if (normalizedAction) {
+    where.action = normalizedAction;
+  }
+
+  const rows = await AuditLog.findAll({
+    where,
+    include: [
+      { model: User, as: 'actor', attributes: ['id', 'name', 'email'] },
+      { model: User, as: 'targetUser', attributes: ['id', 'name', 'email'] },
+    ],
+    order: [
+      ['created_at', 'DESC'],
+      ['id', 'DESC'],
+    ],
+  });
+
+  const docNameMap = await attachDocumentNames(rows);
+  return rows.map((r) => formatAuditRow(r, docNameMap));
+}
+
+async function listAccessibleAuditLogs({ user, actionFilter, limit = 200 }) {
+  const normalizedAction = normalizeActionFilter(actionFilter);
+  const where = {};
+
+  if (normalizedAction) {
+    where.action = normalizedAction;
+  }
+
+  if (user.role !== 'admin') {
+    const ownedDocs = await Document.findAll({
+      attributes: ['id'],
+      where: { owner_id: user.id },
+      raw: true,
+    });
+    const uploadedDocRows = await AuditLog.findAll({
+      attributes: ['document_id'],
+      where: {
+        actor_id: user.id,
+        action: AUDIT_ACTIONS.UPLOAD,
+        document_id: { [Op.ne]: null },
+      },
+      raw: true,
+    });
+
+    const ownedDocIds = [
+      ...new Set([
+        ...ownedDocs.map((d) => d.id),
+        ...uploadedDocRows.map((d) => d.document_id),
+      ]),
+    ];
+
+    const orClauses = [{ document_id: { [Op.is]: null }, actor_id: user.id }];
+    if (ownedDocIds.length > 0) {
+      orClauses.push({ document_id: { [Op.in]: ownedDocIds } });
+    }
+    where[Op.or] = orClauses;
+  }
+
+  const rows = await AuditLog.findAll({
+    where,
+    include: [
+      { model: User, as: 'actor', attributes: ['id', 'name', 'email'] },
+      { model: User, as: 'targetUser', attributes: ['id', 'name', 'email'] },
+    ],
+    order: [
+      ['created_at', 'DESC'],
+      ['id', 'DESC'],
+    ],
+    limit: Math.min(Math.max(Number(limit) || 200, 1), 500),
+  });
+
+  const docNameMap = await attachDocumentNames(rows);
+  return rows.map((r) => formatAuditRow(r, docNameMap));
 }
 
 module.exports = {
@@ -152,4 +293,6 @@ module.exports = {
   computeEntryHash,
   logEvent,
   verifyAuditChain,
+  getDocumentAuditLogs,
+  listAccessibleAuditLogs,
 };

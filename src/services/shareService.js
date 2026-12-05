@@ -1,7 +1,8 @@
 const { Op } = require('sequelize');
 const { sequelize, Share, User } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
-const { logEvent, AUDIT_ACTIONS } = require('./auditService');
+const auditService = require('./auditService');
+const { AUDIT_ACTIONS } = auditService;
 
 function serializeShare(share, recipient) {
   const target = recipient || share.recipient;
@@ -96,7 +97,7 @@ async function grantOrUpdateShare({ actor, document, email, permission }) {
       );
     }
 
-    await logEvent(actor.id, AUDIT_ACTIONS.SHARE, document.id, recipient.id, {
+    await auditService.logEvent(actor.id, AUDIT_ACTIONS.SHARE, document.id, recipient.id, {
       transaction: t,
     });
 
@@ -151,7 +152,7 @@ async function updateSharePermission({ actor, document, targetUserId, permission
       transaction: t,
     });
 
-    await logEvent(actor.id, AUDIT_ACTIONS.SHARE, document.id, targetUserId, {
+    await auditService.logEvent(actor.id, AUDIT_ACTIONS.SHARE, document.id, targetUserId, {
       transaction: t,
     });
 
@@ -189,7 +190,7 @@ async function revokeShare({ actor, document, targetUserId }) {
       transaction: t,
     });
 
-    await logEvent(actor.id, AUDIT_ACTIONS.REVOKE, document.id, targetUserId, {
+    await auditService.logEvent(actor.id, AUDIT_ACTIONS.REVOKE, document.id, targetUserId, {
       transaction: t,
     });
 

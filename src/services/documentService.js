@@ -2,7 +2,8 @@ const crypto = require('crypto');
 const { Op, fn, col } = require('sequelize');
 const { sequelize, Document, Share, User } = require('../models');
 const { validateUploadedFile } = require('./fileService');
-const { logEvent, AUDIT_ACTIONS } = require('./auditService');
+const auditService = require('./auditService');
+const { AUDIT_ACTIONS } = auditService;
 
 const { AppError } = require('../middleware/errorHandler');
 
@@ -44,7 +45,7 @@ async function uploadDocument(ownerId, file) {
       { transaction: t }
     );
 
-    await logEvent(ownerId, AUDIT_ACTIONS.UPLOAD, doc.id, null, { transaction: t });
+    await auditService.logEvent(ownerId, AUDIT_ACTIONS.UPLOAD, doc.id, null, { transaction: t });
 
     return doc;
   });
@@ -133,7 +134,7 @@ async function deleteDocument({ actor, documentId }) {
 
     await doc.destroy({ transaction: t });
 
-    await logEvent(actor.id, AUDIT_ACTIONS.DELETE, doc.id, null, {
+    await auditService.logEvent(actor.id, AUDIT_ACTIONS.DELETE, doc.id, null, {
       transaction: t,
     });
   });

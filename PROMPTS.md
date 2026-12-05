@@ -75,3 +75,38 @@ This document records genuine AI-assisted engineering interactions, security and
   - Added `buildContentDisposition()` in `src/services/fileService.js` to strip CR/LF, quotes, and semicolons and emit RFC-5987 UTF-8 filenames alongside `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`.
   - Re-ran `npm test`: all 31 tests across 5 suites passed.
 - **GitHub commit link:** [`39e691a`](https://github.com/jayasri9392/TrustVault/commit/39e691a9d3c552e6b4e59ef4190fc7c86b5726ff)
+
+---
+
+## Entry 5 — Phase 7: Transactional Audit Rollback, Advisory Locking & Scoped Audit Queries
+
+- **Date:** 2026-12-05
+- **What I asked the AI:** Complete the tamper-evident audit logging API (`GET /api/audit`, `GET /api/documents/:id/audit`, `GET /api/audit/verify`) with transactional rollback guarantees, concurrent write safety, and owner/admin scoping.
+- **What the AI generated:** Initial `documentService.js` and `shareService.js` imported `const { logEvent } = require('./auditService')`, plus an audit verification endpoint returning full `invalidEntries` details to any authenticated caller.
+- **What was wrong with the generated result:**
+  1. Returning detailed `invalidEntries` entry IDs from `/api/audit/verify` to non-admin users could leak internal audit record IDs belonging to other tenants.
+  2. Non-admin `/api/audit` queries needed to preserve visibility of an owner's deleted documents (whose rows no longer exist in `documents`) without exposing other owners' records or login logs.
+  3. Direct destructured `logEvent` imports prevented clean runtime interception when verifying transactional rollback in automated tests.
+- **How I identified the issue:** Reviewed tenant-isolation rules in Part 15 and built real PostgreSQL rollback, concurrency, and trigger tests in `tests/audit.test.js`.
+- **What I changed:**
+  - Scoped `listAccessibleAuditLogs()` in `src/services/auditService.js` so normal users only see their own `LOGIN`/`LOGOUT` events and documents they currently own or originally uploaded (`UPLOAD` actor), while `admin` sees all records.
+  - Restricted `invalidEntries` array details in `GET /api/audit/verify` to `role === 'admin'`, returning summary validity status and optional HMAC checkpoint to standard authenticated users.
+  - Verified with `tests/audit.test.js` that simulated `logEvent` failures roll back document creation cleanly, 10 concurrent writes serialize cleanly via `pg_advisory_xact_lock`, PostgreSQL triggers reject `UPDATE`/`DELETE`/`TRUNCATE`, and `verifyAuditChain()` flags forged records.
+- **GitHub commit link:** [`0a2e34e`](https://github.com/jayasri9392/TrustVault/commit/0a2e34e1919dde51cc218a2e32fa34edb89e5eeb)
+
+---
+
+## Entry 6 — Phases 8–10: Strict CSP Frontend, UI Authorization & Render Blueprint
+
+- **Date:** 2026-12-05
+- **What I asked the AI:** Build the enterprise EJS frontend pages (landing, auth, dashboard, My Documents, Shared With Me, Document Details, Share Modal, Manage Permissions, Audit History), add comprehensive security tests, and prepare Render deployment configuration.
+- **What the AI generated:** EJS views, `src/public/js/app.js`, `src/public/css/app.css`, `viewController.js`, `tests/security.test.js`, `README.md`, and `render.yaml`.
+- **What was wrong with the generated result:**
+  1. Using external CDN scripts/styles or inline `<script>` blocks for CSRF injection would weaken Helmet's Content Security Policy (`script-src 'self'`).
+  2. Serving inline PDF previews via `<iframe>` on `/documents/:id` requires explicit `frameSrc: ["'self'"]` and `objectSrc: ["'self'"]` in Helmet's CSP directives, otherwise modern browsers block same-origin document frame rendering.
+- **How I identified the issue:** Audited Helmet CSP directives in `src/app.js` alongside the Document Details inline viewer and verified header assertions in `tests/security.test.js`.
+- **What I changed:**
+  - Removed all inline scripts by passing CSRF tokens via `<meta name="csrf-token">` and handling all interactions in `/public/js/app.js`, keeping `script-src 'self'` free of `'unsafe-inline'`.
+  - Added `frameSrc: ["'self'"]` and `objectSrc: ["'self'"]` to Helmet CSP in `src/app.js` and enforced server-side access checks in `viewController.js` (`renderDocumentDetails`, `renderDocumentPermissions`).
+  - Added `tests/security.test.js` proving XSS escaping, strict CSP headers, unauthenticated UI redirects, SQLi neutralization, and full G1–G5 protection (`47 passed` across 8 suites).
+- **GitHub commit link:** [`e0c51ed`](https://github.com/jayasri9392/TrustVault/commit/e0c51edfb6ad3670578b017d0e2f3cf9c5d26a12)

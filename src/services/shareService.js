@@ -161,9 +161,48 @@ async function updateSharePermission({ actor, document, targetUserId, permission
   return serializeShare(saved, recipient);
 }
 
+async function revokeShare({ actor, document, targetUserId }) {
+  const { saved, recipient } = await sequelize.transaction(async (t) => {
+    const existing = await Share.findOne({
+      where: {
+        document_id: document.id,
+        user_id: targetUserId,
+        revoked_at: { [Op.is]: null },
+      },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!existing) {
+      throw new AppError('Active share permission not found for this user.', 404, 'SHARE_NOT_FOUND');
+    }
+
+    const revokedShare = await existing.update(
+      {
+        revoked_at: new Date(),
+      },
+      { transaction: t }
+    );
+
+    const targetUser = await User.findByPk(targetUserId, {
+      attributes: ['id', 'name', 'email'],
+      transaction: t,
+    });
+
+    await logEvent(actor.id, AUDIT_ACTIONS.REVOKE, document.id, targetUserId, {
+      transaction: t,
+    });
+
+    return { saved: revokedShare, recipient: targetUser };
+  });
+
+  return serializeShare(saved, recipient);
+}
+
 module.exports = {
   searchUsersByEmail,
   grantOrUpdateShare,
   listDocumentShares,
   updateSharePermission,
+  revokeShare,
 };

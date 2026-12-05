@@ -63,9 +63,28 @@ async function updateShare(req, res, next) {
   }
 }
 
+async function revokeShare(req, res, next) {
+  try {
+    const targetUserId = validatePositiveIntParam(req.params.userId, 'userId');
+    const share = await shareService.revokeShare({
+      actor: req.user,
+      document: req.documentAccess.document,
+      targetUserId,
+    });
+
+    return res.status(200).json({
+      message: 'Share permission revoked immediately.',
+      share,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   searchUsers,
   createShare,
   listShares,
   updateShare,
+  revokeShare,
 };

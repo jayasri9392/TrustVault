@@ -82,6 +82,21 @@ async function download(req, res, next) {
   });
 }
 
+async function remove(req, res, next) {
+  try {
+    await documentService.deleteDocument({
+      actor: req.user,
+      documentId: req.documentAccess.document.id,
+    });
+
+    return res.status(200).json({
+      message: 'Document deleted permanently and audit history preserved.',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   upload,
   listOwned,
@@ -89,4 +104,5 @@ module.exports = {
   getMetadata,
   view,
   download,
+  remove,
 };

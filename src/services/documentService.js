@@ -4,6 +4,8 @@ const { sequelize, Document, Share, User } = require('../models');
 const { validateUploadedFile } = require('./fileService');
 const { logEvent, AUDIT_ACTIONS } = require('./auditService');
 
+const { AppError } = require('../middleware/errorHandler');
+
 function serializeDocumentMetadata(doc) {
   const payload = {
     id: doc.id,
@@ -113,9 +115,34 @@ async function listSharedWithMeDocuments(userId) {
   }));
 }
 
+async function deleteDocument({ actor, documentId }) {
+  await sequelize.transaction(async (t) => {
+    const doc = await Document.findByPk(documentId, {
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!doc) {
+      throw new AppError('Document not found.', 404, 'DOCUMENT_NOT_FOUND');
+    }
+
+    await Share.destroy({
+      where: { document_id: doc.id },
+      transaction: t,
+    });
+
+    await doc.destroy({ transaction: t });
+
+    await logEvent(actor.id, AUDIT_ACTIONS.DELETE, doc.id, null, {
+      transaction: t,
+    });
+  });
+}
+
 module.exports = {
   uploadDocument,
   listOwnedDocuments,
   listSharedWithMeDocuments,
+  deleteDocument,
   serializeDocumentMetadata,
 };

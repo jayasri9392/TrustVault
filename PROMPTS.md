@@ -42,3 +42,36 @@ This document records genuine AI-assisted engineering interactions, security and
   - Rotated the CSRF token immediately after `req.session.regenerate()` in `src/controllers/authController.js` (`rotateCsrfToken(req)`).
   - Updated `tests/auth.test.js` to register on the main app and test session expiry on a `1500 ms` TTL app instance (exceeding HTTP cookie 1-second granularity), after which all 15 tests passed.
 - **GitHub commit link:** [`8cbb754`](https://github.com/jayasri9392/TrustVault/commit/8cbb7549c374f4f88f24da984d868edc293cddb7)
+
+---
+
+## Entry 3 — Phase 4: Centralized Authorization & Existence-Oracle Prevention
+
+- **Date:** 2026-12-05
+- **What I asked the AI:** Implement `getAccess(user, documentId)` as a centralized, uncached database authorization check and wire `/api/documents/owned`, `/api/documents/shared`, and `/api/documents/:id`.
+- **What the AI generated:** `accessService.js` (`resolveAccess`, `getAccess`) and `authorization.js` (`requireDocumentAccess`) plus `documentRoutes.js`.
+- **What was wrong with the generated result:**
+  1. Passing an arbitrary non-UUID string (such as `'owned'` or an injection string like `' OR 1=1--`) directly into PostgreSQL `UUID` primary key lookup would trigger a `SequelizeDatabaseError` (`invalid input syntax for type uuid`) and return `500` instead of a safe `404`.
+  2. Registering `GET /api/documents/:id` before `/owned` and `/shared` would shadow those static routes in Express.
+  3. Returning `403 Forbidden` when an unrelated user accesses an arbitrary UUID leaks whether that document UUID exists in the database.
+- **How I identified the issue:** Reviewed PostgreSQL `UUID` type coercion behavior, Express route matching order, and Part 7/Part 19 G1 requirements before finalizing `accessService.js` and `documentRoutes.js`.
+- **What I changed:**
+  - Added strict `uuid.validate(documentId)` pre-check inside `resolveAccess()` so invalid/malformed IDs return `ACCESS_LEVELS.NONE` cleanly without touching PostgreSQL.
+  - Mapped `ACCESS_LEVELS.NONE` to `404 DOCUMENT_NOT_FOUND` in `requireDocumentAccess()`, reserving `403 FORBIDDEN` only for callers who already have valid `VIEW`/`DOWNLOAD` access but attempt a higher-privilege action.
+  - Ordered `/owned` and `/shared` ahead of `/:id` in `src/routes/documentRoutes.js` and verified with `tests/authorization.test.js`.
+- **GitHub commit link:** [`53b97f8`](https://github.com/jayasri9392/TrustVault/commit/53b97f887a9d4518b7b0d4af6cf166c129dd3ba0)
+
+---
+
+## Entry 4 — Phase 5: PostgreSQL Row Locking on Joins & Safe File Headers
+
+- **Date:** 2026-12-05
+- **What I asked the AI:** Implement `GET /api/documents/:id/view`, `GET /api/documents/:id/download`, and `POST`/`GET`/`PATCH` sharing routes with transactional `SHARE` audit logging and safe response headers.
+- **What the AI generated:** `shareService.js` (`updateSharePermission`) with `Share.findOne({ include: [{ model: User, as: 'recipient' }], transaction: t, lock: t.LOCK.UPDATE })`, plus `documentController.js` and `fileService.js`.
+- **What was wrong with the generated result:** Executing `PATCH /api/documents/:id/shares/:userId` in `tests/sharing.test.js` threw a `500 Internal Server Error` because PostgreSQL rejects `FOR UPDATE` on the nullable side of a Sequelize `LEFT OUTER JOIN` (`include` + `lock: t.LOCK.UPDATE`).
+- **How I identified the issue:** Real-DB Supertest execution in `tests/sharing.test.js` failed on the `PATCH` permission upgrade step (`expected 200 "OK", got 500 "Internal Server Error"`).
+- **What I changed:**
+  - Removed the `include` from the locked `Share.findOne(..., { lock: t.LOCK.UPDATE })` query in `src/services/shareService.js` and loaded the recipient user separately inside the same transaction.
+  - Added `buildContentDisposition()` in `src/services/fileService.js` to strip CR/LF, quotes, and semicolons and emit RFC-5987 UTF-8 filenames alongside `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`.
+  - Re-ran `npm test`: all 31 tests across 5 suites passed.
+- **GitHub commit link:** [`39e691a`](https://github.com/jayasri9392/TrustVault/commit/39e691a9d3c552e6b4e59ef4190fc7c86b5726ff)

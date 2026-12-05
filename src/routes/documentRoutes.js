@@ -23,6 +23,7 @@ function createDocumentRouter() {
     requireDocumentAccess('download', { includeContent: true }),
     documentController.download
   );
+  router.delete('/:id', requireAuth, requireDocumentAccess('manage'), documentController.remove);
 
   return router;
 }

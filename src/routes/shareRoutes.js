@@ -27,6 +27,13 @@ function createShareRouter() {
     shareController.updateShare
   );
 
+  router.delete(
+    '/:id/shares/:userId',
+    requireAuth,
+    requireDocumentAccess('manage'),
+    shareController.revokeShare
+  );
+
   return router;
 }
 

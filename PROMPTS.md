@@ -20,3 +20,25 @@ This document records genuine AI-assisted engineering interactions, security and
   - Added a `BEFORE TRUNCATE` statement-level trigger in `migrations/20261205000004-create-audit-log.js` in addition to `BEFORE UPDATE OR DELETE`.
   - Upgraded `multer` in `package.json` from `^1.4.5-lts.1` to `^2.0.0`.
 - **GitHub commit link:** [`fdf7588`](https://github.com/jayasri9392/TrustVault/commit/fdf758867a39364aa93812677198c38e932aab1c)
+
+---
+
+## Entry 2 — Phase 2: Authentication, PostgreSQL Sessions, CSRF & Audit Serialization
+
+- **Date:** 2026-12-05
+- **What I asked the AI:** Implement server-side authentication, bcrypt password hashing, PostgreSQL-backed `express-session`, CSRF protection, login rate limiting, and audit logging for login/logout events with real-DB tests.
+- **What the AI generated:**
+  1. `auditService.js` initial design considered `SELECT ... FOR UPDATE` on the latest `audit_log` row, plus a session expiration test using a `200 ms` TTL.
+  2. `authController.js` session regeneration on login and `csrf.js` synchronizer token middleware.
+- **What was wrong with the generated result:**
+  1. `SELECT ... FOR UPDATE` locks zero rows when `audit_log` is empty, creating a race condition if two concurrent requests insert the genesis/first audit entries simultaneously.
+  2. The session expiration test initially used `sessionTtlMs: 200` for `register` + `login` + `me`, which failed with `403 CSRF_INVALID` on `POST /api/auth/register` because HTTP `Set-Cookie` `Expires` headers have 1-second resolution and `bcrypt` cost 12 hashing took ~280 ms.
+  3. Keeping the pre-login CSRF token across `req.session.regenerate()` would leave the CSRF token unchanged after authentication.
+- **How I identified the issue:**
+  1. Reviewed PostgreSQL row-lock semantics on empty tables before writing `appendAuditEntry()`.
+  2. Running `npm test` failed on `Expired session is rejected on protected routes` (`expected 201 "Created", got 403 "Forbidden"`).
+- **What I changed:**
+  - Serialized `audit_log` hash-chain appends using `SELECT pg_advisory_xact_lock(9042026)` inside the database transaction in `src/services/auditService.js`.
+  - Rotated the CSRF token immediately after `req.session.regenerate()` in `src/controllers/authController.js` (`rotateCsrfToken(req)`).
+  - Updated `tests/auth.test.js` to register on the main app and test session expiry on a `1500 ms` TTL app instance (exceeding HTTP cookie 1-second granularity), after which all 15 tests passed.
+- **GitHub commit link:** [`8cbb754`](https://github.com/jayasri9392/TrustVault/commit/8cbb7549c374f4f88f24da984d868edc293cddb7)

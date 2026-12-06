@@ -75,7 +75,13 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
       expect(res.text).toContain('src="/public/semantic-bloom/frame.html"');
     }
 
-    await request(app).get('/public/css/app.css').expect(200);
+    const appCss = await request(app).get('/public/css/app.css').expect(200);
+    expect(appCss.text).toContain('backdrop-filter: blur(12px) saturate(135%)');
+    expect(appCss.text).toContain('rgba(37, 99, 235, 0.86)'); // Blue primary glass
+    expect(appCss.text).toContain('rgba(19, 49, 92, 0.88)'); // Navy glass
+    expect(appCss.text).toContain('rgba(220, 38, 38, 0.84)'); // Red danger glass
+    expect(appCss.text).toContain('rgba(21, 128, 61, 0.84)'); // Green success glass
+    expect(appCss.text).toContain('@media (prefers-reduced-motion: reduce)');
     await request(app).get('/public/js/app.js').expect(200);
     await request(app).get('/public/js/semanticBloomHost.js').expect(200);
     await request(app).get('/public/js/pdfViewer.js').expect(200);
@@ -138,6 +144,8 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     for (const pageRes of [dashRes, ownedPage, sharedPage, uploadPage, aliceDetails, permsPage, auditPage]) {
       expect(pageRes.text).toContain('id="tv-semantic-bloom-host"');
       expect(pageRes.text).toContain('src="/public/semantic-bloom/frame.html"');
+      expect(pageRes.text).not.toContain('GPT 6 Sol');
+      expect(pageRes.text).not.toMatch(/(?:^|[\s"'])btn-sm\b/);
     }
 
     // Bob (VIEW only) gets restricted canvas viewer (no native PDF iframe, no Download File, no raw stream link)

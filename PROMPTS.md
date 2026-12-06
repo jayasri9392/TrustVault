@@ -143,3 +143,18 @@ This document records genuine AI-assisted engineering interactions, security and
   - Replaced the wandering grey circular particles in `#bio-layer` with responsive padlock, shackle, center keyhole, and integrated key geometry traced by electric-blue and cyan particles.
   - Mounted the non-interactive background (`pointer-events: none; z-index: 0`) via `src/views/partials/head.ejs` and `footer.ejs`, adjusted `.tv-page-title`/`.tv-page-subtitle` contrast over the deep-navy backdrop in `src/public/css/app.css`, and updated `tests/security.test.js` (`48 passed` across 8 suites).
 - **GitHub commit link:** *(Committed on `main` alongside SemanticBloom integration)*
+
+---
+
+## Entry 9 — GlassAiButton Visual Language Applied Across All TrustVault Buttons
+
+- **Date:** 2026-12-06
+- **What I asked the AI:** Retrieve the ThreeUI `GlassAiButton` source bundle (`SHA-256 a484571de316`), preserve the exact component files, and apply its glass theme consistently across all TrustVault buttons while strictly preserving each button's original color identity (blue, navy, red, neutral, green) and keeping Helmet CSP intact.
+- **What the AI found:**
+  1. Verified `src/shaders/glass-ai-button/GlassAiButton.tsx` (`sha256: 1a11cd583e856d3b...`) and `src/shaders/glass-ai-button/sources/glass-ai-button.html` (`sha256: a484571de316c05a...`).
+  2. Each `GlassAiButton` instance mounts a full Three.js r170 WebGL 2 scene (`9,200` particles, `GPT 6 Sol` + brain trace) inside an inline `<script>` `srcDoc` iframe, which would exhaust WebGL contexts and violate Helmet's `script-src 'self'` CSP if instantiated for every table/form button.
+- **What I changed:**
+  - Stored the verbatim `GlassAiButton` files in `src/shaders/glass-ai-button/` alongside `src/shaders/threeui.css`.
+  - Translated `GlassAiButton`'s frosted translucent surfaces, specular borders (`#ffffff45` / color-matched glow), `backdrop-filter: blur(12px)`, top-edge highlights, hover light-sweep reflections, tactile press feedback, and `prefers-reduced-motion` support into reusable CSS in `src/public/css/app.css` for `.tv-btn`, `.tv-btn-primary` (blue), `.tv-btn-navy` (navy), `.tv-btn-danger` (red), `.tv-btn-success` (green), `.tv-btn-outline` (neutral light), and `.tv-btn-outline-light` (dark-surface glass), preserving every button's original label, icon, and color identity.
+  - Fixed three legacy `btn-sm` class typos to `tv-btn-sm` in `owned.ejs`, `permissions.ejs`, and `details.ejs`, and verified in `tests/security.test.js`.
+- **GitHub commit link:** [`032f20b`](https://github.com/jayasri9392/TrustVault/commit/032f20b6d040d7c6ed20c583a4e680cfbcf106e7) *(updated in subsequent GlassAiButton commit)*

@@ -76,6 +76,7 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     }
 
     const appCss = await request(app).get('/public/css/app.css').expect(200);
+    expect(appCss.text).toContain('.tv-nav-link {');
     expect(appCss.text).toContain('backdrop-filter: blur(12px) saturate(135%)');
     expect(appCss.text).toContain('rgba(37, 99, 235, 0.86)'); // Blue primary glass
     expect(appCss.text).toContain('rgba(19, 49, 92, 0.88)'); // Navy glass

@@ -78,6 +78,8 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     const appCss = await request(app).get('/public/css/app.css').expect(200);
     expect(appCss.text).toContain('.tv-nav-link {');
     expect(appCss.text).toContain('backdrop-filter: blur(12px) saturate(135%)');
+    expect(appCss.text).toContain('backdrop-filter: blur(14px) saturate(135%)');
+    expect(appCss.text).toContain('rgba(8, 22, 48, 0.56)'); // Translucent dark-navy glass card
     expect(appCss.text).toContain('rgba(37, 99, 235, 0.86)'); // Blue primary glass
     expect(appCss.text).toContain('rgba(19, 49, 92, 0.88)'); // Navy glass
     expect(appCss.text).toContain('rgba(220, 38, 38, 0.84)'); // Red danger glass
@@ -147,6 +149,7 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
       expect(pageRes.text).toContain('src="/public/semantic-bloom/frame.html"');
       expect(pageRes.text).not.toContain('GPT 6 Sol');
       expect(pageRes.text).not.toMatch(/(?:^|[\s"'])btn-sm\b/);
+      expect(pageRes.text).not.toContain('color:var(--slate-600)');
     }
 
     // Bob (VIEW only) gets restricted canvas viewer (no native PDF iframe, no Download File, no raw stream link)

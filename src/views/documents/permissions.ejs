@@ -42,7 +42,7 @@
                 <tr>
                   <td>
                     <div style="font-weight:600;"><%= share.user ? share.user.name : 'User #' + share.user_id %></div>
-                    <div style="font-size:0.82rem;color:var(--slate-600);"><%= share.user ? share.user.email : '' %></div>
+                    <div class="tv-muted" style="font-size:0.82rem;"><%= share.user ? share.user.email : '' %></div>
                   </td>
                   <td>
                     <span class="tv-badge <%= share.status === 'REVOKED' ? 'tv-badge-revoked' : share.status === 'DOWNLOAD' ? 'tv-badge-download' : 'tv-badge-view' %>">
@@ -64,7 +64,7 @@
                         <button type="button" class="tv-btn tv-btn-danger tv-btn-sm" data-revoke-share data-doc-id="<%= doc.id %>" data-user-id="<%= share.user_id %>" data-user-email="<%= share.user ? share.user.email : '' %>">Revoke</button>
                       </div>
                     <% } else { %>
-                      <span style="font-size:0.82rem;color:var(--slate-600);">Revoked (use Grant New Share to re-invite)</span>
+                      <span class="tv-muted" style="font-size:0.82rem;">Revoked (use Grant New Share to re-invite)</span>
                     <% } %>
                   </td>
                 </tr>

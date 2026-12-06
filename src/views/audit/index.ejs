@@ -30,7 +30,7 @@
       <div class="tv-card-header">
         <h2 class="tv-card-title">Audit Events</h2>
         <form method="GET" action="/audit" class="tv-actions">
-          <label for="audit-action-filter" style="font-size:0.85rem;color:var(--slate-600);">Filter:</label>
+          <label for="audit-action-filter" class="tv-muted" style="font-size:0.85rem;">Filter:</label>
           <select id="audit-action-filter" name="action" class="tv-select" style="width:auto;padding:0.35rem 0.65rem;font-size:0.85rem;">
             <option value="" <%= !selectedAction ? 'selected' : '' %>>All Actions</option>
             <% ['UPLOAD', 'SHARE', 'REVOKE', 'VIEW', 'DOWNLOAD', 'LOGIN', 'LOGOUT', 'DELETE'].forEach((act) => { %>
@@ -64,9 +64,9 @@
                   <td>
                     <% if (entry.document_id) { %>
                       <div><%= entry.document_filename %></div>
-                      <div class="tv-mono" style="color:var(--slate-600);"><%= entry.document_id %></div>
+                      <div class="tv-mono tv-muted"><%= entry.document_id %></div>
                     <% } else { %>
-                      <span style="color:var(--slate-400);">&mdash;</span>
+                      <span class="tv-subtle">&mdash;</span>
                     <% } %>
                   </td>
                   <td><%= entry.target_user ? `${entry.target_user.name} (${entry.target_user.email})` : '—' %></td>

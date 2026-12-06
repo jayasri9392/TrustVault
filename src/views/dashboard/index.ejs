@@ -80,7 +80,7 @@
                 <tr>
                   <td>
                     <a href="/documents/<%= doc.id %>" style="font-weight:600;"><%= doc.filename %></a>
-                    <div class="tv-mono" style="color:var(--slate-600);"><%= doc.mime_type %></div>
+                    <div class="tv-mono tv-muted"><%= doc.mime_type %></div>
                   </td>
                   <td><%= new Date(doc.created_at).toISOString().replace('T', ' ').slice(0, 19) %> UTC</td>
                   <td><%= formatBytes(doc.file_size) %></td>

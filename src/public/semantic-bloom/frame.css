@@ -1,0 +1,97 @@
+:root {
+  --bg-color: #030916;
+  --text-color: rgba(56, 189, 248, 0.14);
+  --highlight-color: rgba(34, 211, 238, 0.34);
+  --sf-semantic-size: 1;
+  --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 42%, #081834 0%, #040b18 55%, #02050c 100%);
+  color: var(--text-color);
+  font-family: var(--font-main);
+  overflow: hidden;
+  user-select: none;
+}
+
+#bio-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  opacity: 0.94;
+  pointer-events: none;
+}
+
+.noise-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background-image: radial-gradient(rgba(56, 189, 248, 0.035) 1px, transparent 0);
+  background-size: 24px 24px;
+  opacity: 0.45;
+}
+
+.query-container,
+.status-hud,
+#cursor-follower {
+  display: none !important;
+}
+
+.interface-layer {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: clamp(2rem, 6vw, 4.5rem);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.journal-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  color: var(--text-color);
+  font-size: clamp(2.6rem, calc(8.5vw * var(--sf-semantic-size)), 7.5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  text-align: center;
+  white-space: pre-wrap;
+  caret-color: transparent;
+}
+
+.journal-area .word {
+  display: inline-block;
+  color: var(--text-color);
+  transition: color 0.8s ease, text-shadow 0.6s ease;
+}
+
+.journal-area .word.active {
+  color: var(--highlight-color);
+  text-shadow: 0 0 22px rgba(34, 211, 238, 0.28);
+}
+
+@media (max-width: 640px) {
+  .interface-layer {
+    padding: 1.5rem;
+  }
+
+  .journal-area {
+    font-size: clamp(2.2rem, calc(13vw * var(--sf-semantic-size)), 4.5rem);
+  }
+}

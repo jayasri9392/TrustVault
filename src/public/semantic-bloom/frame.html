@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Semantic Bloom — TrustVault</title>
+  <link rel="stylesheet" href="/public/semantic-bloom/frame.css" />
+</head>
+<body>
+  <div class="noise-overlay" aria-hidden="true"></div>
+  <canvas id="bio-layer" aria-hidden="true"></canvas>
+
+  <div class="interface-layer" aria-hidden="true">
+    <div class="query-container">
+      <span class="query-label">Active Organism // Query</span>
+      <input type="text" class="query-input" value="TrustVault" readonly />
+    </div>
+
+    <div class="journal-area" id="editor" spellcheck="false">TrustVault</div>
+  </div>
+
+  <div class="status-hud" aria-hidden="true">
+    <span>SECURITY SUBSTRATE: ACTIVE</span>
+  </div>
+
+  <div id="cursor-follower" aria-hidden="true"></div>
+
+  <script src="/public/semantic-bloom/frame.js" defer></script>
+</body>
+</html>

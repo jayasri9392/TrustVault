@@ -125,3 +125,21 @@ This document records genuine AI-assisted engineering interactions, security and
   - Created `src/public/js/pdfViewer.js` and updated `src/views/documents/details.ejs` + `src/public/css/app.css` so `!canDownload` (`VIEW`-only) users render PDFs onto `<canvas>` elements with pagination and zoom only (removing `<iframe>`, `"Open Raw Inline Stream"`, download/print buttons, context-menu save, and print CSS output), while `OWNER`/`ADMIN`/`DOWNLOAD` retain full controls.
   - Added automated assertions in `tests/security.test.js` covering `OWNER`, `VIEW`, and `DOWNLOAD` viewer rendering and API enforcement, and documented the honest client-side screen-capture limitation.
 - **GitHub commit link:** [`9b70f3f`](https://github.com/jayasri9392/TrustVault/commit/9b70f3f43e06b35f811ab73eca4b1e32415faf8b)
+
+---
+
+## Entry 8 — SemanticBloom Integration: Source Inspection, Padlock-and-Key Adaptation & Strict CSP Isolation
+
+- **Date:** 2026-12-06
+- **What I asked the AI:** Retrieve the ThreeUI `SemanticBloom` source bundle (`SHA-256 0e48ec9ed2c3`), brand it for `TrustVault`, replace the circular smoke organism with a glowing electric-blue/cyan padlock-and-key illustration across all pages without weakening CSP or breaking TrustVault functionality.
+- **What the AI found & adapted:**
+  1. Retrieved and verified the exact source bundle (`src/shaders/semantic-bloom/SemanticBloom.tsx`, `src/shaders/semantic-bloom/sources/design-f0ebbe02-7d8a-41fd-9041-a1124185c27b.html` matching `SHA-256 0e48ec9ed2c33f81...`, and `src/shaders/threeui.css`).
+  2. Inspected `SemanticBloomProps` (`{ text, mode, size, opacity, className, style }`) and confirmed the original component supports customizing `text` (`Codex` -> `TrustVault`) but has **no** built-in prop or API to customize the `#bio-layer` particle geometry away from 50 wandering circular blobs.
+  3. Rendering `SemanticBloom.tsx` verbatim via `srcDoc` with inline `<script>` would conflict with TrustVault's Express/EJS stack and strict Helmet CSP (`script-src 'self'`).
+- **How I identified the issue:** Fetched and inspected the complete JSON source bundle and audited Helmet CSP + page foreground contrast before editing any templates.
+- **What I changed:**
+  - Stored the verbatim retrieved source files in `src/shaders/` for traceability.
+  - Built a CSP-safe same-origin iframe runtime (`src/public/semantic-bloom/frame.html`, `frame.css`, `frame.js`) plus vanilla JS lifecycle host (`src/public/js/semanticBloomHost.js`) preserving `SemanticBloom`'s `scanText()`, `updateWordCoords()`, `Particle` animation loop, `postMessage` controls, `IntersectionObserver`, `visibilitychange`, and `prefers-reduced-motion` pause/static-frame behavior.
+  - Replaced the wandering grey circular particles in `#bio-layer` with responsive padlock, shackle, center keyhole, and integrated key geometry traced by electric-blue and cyan particles.
+  - Mounted the non-interactive background (`pointer-events: none; z-index: 0`) via `src/views/partials/head.ejs` and `footer.ejs`, adjusted `.tv-page-title`/`.tv-page-subtitle` contrast over the deep-navy backdrop in `src/public/css/app.css`, and updated `tests/security.test.js` (`48 passed` across 8 suites).
+- **GitHub commit link:** *(Committed on `main` alongside SemanticBloom integration)*

@@ -67,14 +67,28 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
   });
 
   test('Public and static asset routes work while private UI pages redirect unauthenticated users to /login', async () => {
-    await request(app).get('/').expect(200);
-    await request(app).get('/login').expect(200);
-    await request(app).get('/register').expect(200);
+    const publicLanding = await request(app).get('/').expect(200);
+    const publicLogin = await request(app).get('/login').expect(200);
+    const publicRegister = await request(app).get('/register').expect(200);
+    for (const res of [publicLanding, publicLogin, publicRegister]) {
+      expect(res.text).toContain('id="tv-semantic-bloom-host"');
+      expect(res.text).toContain('src="/public/semantic-bloom/frame.html"');
+    }
+
     await request(app).get('/public/css/app.css').expect(200);
     await request(app).get('/public/js/app.js').expect(200);
+    await request(app).get('/public/js/semanticBloomHost.js').expect(200);
     await request(app).get('/public/js/pdfViewer.js').expect(200);
     await request(app).get('/public/vendor/pdfjs/pdf.min.mjs').expect(200);
     await request(app).get('/public/vendor/pdfjs/pdf.worker.min.mjs').expect(200);
+
+    const frameHtml = await request(app).get('/public/semantic-bloom/frame.html').expect(200);
+    expect(frameHtml.text).toContain('TrustVault');
+    expect(frameHtml.text).not.toContain('Codex');
+    // CSP strictness: no inline <script> inside SemanticBloom frame
+    expect(frameHtml.text).not.toMatch(/<script(?![^>]*\bsrc=)/i);
+    await request(app).get('/public/semantic-bloom/frame.css').expect(200);
+    await request(app).get('/public/semantic-bloom/frame.js').expect(200);
 
     const protectedPages = [
       '/dashboard',
@@ -110,16 +124,21 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     expect(bobDashRes.text).not.toContain('View Audit Trail');
     expect(bobDashRes.text).toContain('href="/audit">Audit History</a>');
 
-    await alice.agent.get('/documents/owned').expect(200);
-    await alice.agent.get('/documents/shared').expect(200);
-    await alice.agent.get('/documents/upload').expect(200);
+    const ownedPage = await alice.agent.get('/documents/owned').expect(200);
+    const sharedPage = await alice.agent.get('/documents/shared').expect(200);
+    const uploadPage = await alice.agent.get('/documents/upload').expect(200);
     const aliceDetails = await alice.agent.get(`/documents/${aliceDoc.id}`).expect(200);
     expect(aliceDetails.text).toContain('Download File');
     expect(aliceDetails.text).toContain('Open Raw Inline Stream');
     expect(aliceDetails.text).toContain(`<iframe class="tv-viewer-frame" src="/api/documents/${aliceDoc.id}/view"`);
 
-    await alice.agent.get(`/documents/${aliceDoc.id}/permissions`).expect(200);
-    await alice.agent.get('/audit').expect(200);
+    const permsPage = await alice.agent.get(`/documents/${aliceDoc.id}/permissions`).expect(200);
+    const auditPage = await alice.agent.get('/audit').expect(200);
+
+    for (const pageRes of [dashRes, ownedPage, sharedPage, uploadPage, aliceDetails, permsPage, auditPage]) {
+      expect(pageRes.text).toContain('id="tv-semantic-bloom-host"');
+      expect(pageRes.text).toContain('src="/public/semantic-bloom/frame.html"');
+    }
 
     // Bob (VIEW only) gets restricted canvas viewer (no native PDF iframe, no Download File, no raw stream link)
     const bobDetails = await bob.agent.get(`/documents/${aliceDoc.id}`).expect(200);
@@ -128,7 +147,8 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     expect(bobDetails.text).toContain('Download and print controls are disabled in the viewer');
     expect(bobDetails.text).not.toContain('Download File');
     expect(bobDetails.text).not.toContain('Open Raw Inline Stream');
-    expect(bobDetails.text).not.toContain('<iframe');
+    expect(bobDetails.text).not.toContain('tv-viewer-frame');
+    expect(bobDetails.text).not.toContain(`src="/api/documents/${aliceDoc.id}/view"`);
     await bob.agent.get(`/documents/${aliceDoc.id}/permissions`).expect(403);
 
     // Bob can still view inline stream via API (required by restricted canvas viewer) but cannot download

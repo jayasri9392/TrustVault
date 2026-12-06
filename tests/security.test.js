@@ -95,9 +95,20 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
   test('Authenticated UI pages render with HTML-escaped output and enforce server-side access on UI routes', async () => {
     const dashRes = await alice.agent.get('/dashboard').expect(200);
     expect(dashRes.text).toContain('board-report.pdf');
+    expect(dashRes.text).toContain('data-open-upload-modal');
+    expect(dashRes.text).toContain('Upload Document');
+    expect(dashRes.text).toContain(`href="/documents/${aliceDoc.id}/permissions"`);
+    expect(dashRes.text).not.toContain('View Audit Trail');
+    expect(dashRes.text).toContain('href="/audit">Audit History</a>');
     // XSS payload in Alice's name must be HTML-escaped, never raw <script>
     expect(dashRes.text).not.toContain('<script>alert(1)</script>');
     expect(dashRes.text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+
+    // Bob (no owned docs) sees Permissions link safely pointing to /documents/owned and keeps navbar Audit History
+    const bobDashRes = await bob.agent.get('/dashboard').expect(200);
+    expect(bobDashRes.text).toContain('href="/documents/owned"');
+    expect(bobDashRes.text).not.toContain('View Audit Trail');
+    expect(bobDashRes.text).toContain('href="/audit">Audit History</a>');
 
     await alice.agent.get('/documents/owned').expect(200);
     await alice.agent.get('/documents/shared').expect(200);

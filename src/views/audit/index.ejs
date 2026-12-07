@@ -17,13 +17,10 @@
       </div>
     </div>
 
-    <div id="tv-verify-status-box" class="tv-alert <%= chainStatus.valid ? 'tv-alert-success' : 'tv-alert-error' %>">
-      <% if (chainStatus.valid) { %>
-        Hash chain verified intact across <strong><%= chainStatus.totalEntries %></strong> entries.
-        Latest hash: <span class="tv-mono"><%= chainStatus.latestHash.slice(0, 20) %>&hellip;</span>
-      <% } else { %>
-        WARNING: Audit chain verification detected <strong><%= chainStatus.invalidEntries.length %></strong> invalid entry/entries!
-      <% } %>
+    <div id="tv-verify-status-box" class="tv-alert tv-alert-info">
+      Audit chain contains <strong><%= auditSummary.totalEntries %></strong> recorded entries.
+      Latest hash: <span class="tv-mono"><%= auditSummary.latestHash.slice(0, 20) %>&hellip;</span>
+      Click <strong>Verify Hash Chain</strong> to run full cryptographic verification.
     </div>
 
     <div class="tv-card">

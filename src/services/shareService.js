@@ -4,6 +4,8 @@ const { AppError } = require('../middleware/errorHandler');
 const auditService = require('./auditService');
 const { AUDIT_ACTIONS } = auditService;
 
+const EXACT_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function serializeShare(share, recipient) {
   const target = recipient || share.recipient;
   return {
@@ -26,27 +28,30 @@ function serializeShare(share, recipient) {
 
 async function searchUsersByEmail(query, currentUserId) {
   const normalized = typeof query === 'string' ? query.trim().toLowerCase() : '';
-  if (normalized.length < 3) {
+  if (!normalized || normalized.length > 255 || !EXACT_EMAIL_REGEX.test(normalized)) {
     return [];
   }
 
-  // Escape SQL LIKE special characters
-  const escaped = normalized.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-  const users = await User.findAll({
+  // Exact email match prevents substring/directory user enumeration
+  const user = await User.findOne({
     attributes: ['id', 'name', 'email'],
     where: {
-      email: { [Op.iLike]: `%${escaped}%` },
+      email: normalized,
       id: { [Op.ne]: currentUserId },
     },
-    order: [['email', 'ASC']],
-    limit: 10,
   });
 
-  return users.map((u) => ({
-    id: u.id,
-    name: u.name,
-    email: u.email,
-  }));
+  if (!user) {
+    return [];
+  }
+
+  return [
+    {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    },
+  ];
 }
 
 async function grantOrUpdateShare({ actor, document, email, permission }) {
@@ -64,38 +69,30 @@ async function grantOrUpdateShare({ actor, document, email, permission }) {
   }
 
   const share = await sequelize.transaction(async (t) => {
-    const existing = await Share.findOne({
-      where: {
-        document_id: document.id,
-        user_id: recipient.id,
-      },
-      transaction: t,
-      lock: t.LOCK.UPDATE,
-    });
-
     const now = new Date();
-    let saved;
-    if (existing) {
-      saved = await existing.update(
-        {
+    const [rows] = await sequelize.query(
+      `
+      INSERT INTO shares (document_id, user_id, permission, granted_at, revoked_at)
+      VALUES (:documentId, :userId, :permission, :grantedAt, NULL)
+      ON CONFLICT (document_id, user_id)
+      DO UPDATE SET
+        permission = EXCLUDED.permission,
+        granted_at = EXCLUDED.granted_at,
+        revoked_at = NULL
+      RETURNING id, document_id, user_id, permission, granted_at, revoked_at;
+      `,
+      {
+        replacements: {
+          documentId: document.id,
+          userId: recipient.id,
           permission,
-          granted_at: now,
-          revoked_at: null,
+          grantedAt: now,
         },
-        { transaction: t }
-      );
-    } else {
-      saved = await Share.create(
-        {
-          document_id: document.id,
-          user_id: recipient.id,
-          permission,
-          granted_at: now,
-          revoked_at: null,
-        },
-        { transaction: t }
-      );
-    }
+        transaction: t,
+      }
+    );
+
+    const saved = Share.build(rows[0], { isNewRecord: false });
 
     await auditService.logEvent(actor.id, AUDIT_ACTIONS.SHARE, document.id, recipient.id, {
       transaction: t,

@@ -1,6 +1,6 @@
 require('dotenv').config();
 const { createApp } = require('../src/app');
-const { AuditLog, sequelize } = require('../src/models');
+const { Share, AuditLog, sequelize } = require('../src/models');
 const { verifyAuditChain, AUDIT_ACTIONS } = require('../src/services/auditService');
 const { registerAndLogin } = require('./helpers/testAuthHelper');
 
@@ -59,9 +59,77 @@ describe('Phase 5: Document View, Download, Sharing & Permission Enforcement (G3
       email: bob.user.email,
     });
 
-    // Short query (<3 chars) returns empty list to prevent directory scraping
+    // Partial / substring / wildcard queries return empty list to prevent user directory enumeration
+    const partialRes = await alice.agent
+      .get(`/api/users/search?email=${encodeURIComponent(bob.user.email.slice(0, 8))}`)
+      .expect(200);
+    expect(partialRes.body.users).toEqual([]);
+
+    const domainOnlyRes = await alice.agent
+      .get(`/api/users/search?email=${encodeURIComponent('@trustvault.test')}`)
+      .expect(200);
+    expect(domainOnlyRes.body.users).toEqual([]);
+
+    // Short query returns empty list to prevent directory scraping
     const shortRes = await alice.agent.get('/api/users/search?email=bo').expect(200);
     expect(shortRes.body.users).toEqual([]);
+  });
+
+  test('User email search endpoint enforces rate limiting against repeated enumeration probes', async () => {
+    const limitedBuilt = createApp({
+      env: 'test',
+      loginRateLimitMax: 100,
+      userSearchRateLimitMax: 3,
+    });
+    try {
+      const caller = await registerAndLogin(limitedBuilt.app, {
+        name: 'RateProbe',
+        emailPrefix: 'rate_probe',
+      });
+
+      for (let i = 0; i < 3; i += 1) {
+        await caller.agent
+          .get(`/api/users/search?email=${encodeURIComponent(`nonexistent_${i}@trustvault.test`)}`)
+          .expect(200);
+      }
+
+      const limitedRes = await caller.agent
+        .get(`/api/users/search?email=${encodeURIComponent(bob.user.email)}`)
+        .expect(429);
+      expect(limitedRes.body.code).toBe('RATE_LIMITED');
+    } finally {
+      await limitedBuilt.sessionPool.end();
+    }
+  });
+
+  test('Concurrent first-time share grants for the same recipient resolve atomically without unique constraint errors', async () => {
+    const upRes = await alice.agent
+      .post('/api/documents')
+      .set('X-CSRF-Token', alice.csrfToken)
+      .attach('file', pdfBytes, 'concurrent-share.pdf')
+      .expect(201);
+    const freshDocId = upRes.body.document.id;
+
+    const [resView, resDownload] = await Promise.all([
+      alice.agent
+        .post(`/api/documents/${freshDocId}/shares`)
+        .set('X-CSRF-Token', alice.csrfToken)
+        .send({ email: bob.user.email, permission: 'view' }),
+      alice.agent
+        .post(`/api/documents/${freshDocId}/shares`)
+        .set('X-CSRF-Token', alice.csrfToken)
+        .send({ email: bob.user.email, permission: 'download' }),
+    ]);
+
+    expect(resView.statusCode).toBe(201);
+    expect(resDownload.statusCode).toBe(201);
+
+    const rows = await Share.findAll({
+      where: { document_id: freshDocId, user_id: bob.user.id },
+    });
+    expect(rows.length).toBe(1);
+    expect(rows[0].revoked_at).toBeNull();
+    expect(['view', 'download']).toContain(rows[0].permission);
   });
 
   test('Owner cannot share with self or use invalid permission levels', async () => {

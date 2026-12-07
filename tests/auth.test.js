@@ -1,7 +1,9 @@
 require('dotenv').config();
+const bcrypt = require('bcrypt');
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const { User, AuditLog, sequelize } = require('../src/models');
+const { getBcryptCost, getDummyBcryptHash } = require('../src/services/authService');
 const { verifyAuditChain, AUDIT_ACTIONS } = require('../src/services/auditService');
 
 function uniqueEmail(prefix) {
@@ -365,6 +367,66 @@ describe('Phase 2: Authentication, Sessions, CSRF & Rate Limiting', () => {
       .expect(429);
 
     expect(blockedRes.body.code).toBe('RATE_LIMITED');
+  });
+
+  test('Dummy bcrypt comparison matches active bcrypt cost and UTF-8 passwords >72 bytes are rejected', async () => {
+    const activeCost = getBcryptCost();
+    const dummyHash = await getDummyBcryptHash(activeCost);
+    expect(bcrypt.getRounds(dummyHash)).toBe(activeCost);
+
+    const { agent, csrfToken } = await getAgentWithCsrf();
+    const email = uniqueEmail('utf8_pw');
+
+    // 43 UTF-16 code units, 83 UTF-8 bytes (> 72 bytes limit) -> rejected on register and login
+    const over72BytePassword = `Aa1${'🔐'.repeat(20)}`;
+    expect(over72BytePassword.length).toBeLessThanOrEqual(72);
+    expect(Buffer.byteLength(over72BytePassword, 'utf8')).toBeGreaterThan(72);
+
+    const regOverRes = await agent
+      .post('/api/auth/register')
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        name: 'UTF8 Over',
+        email,
+        password: over72BytePassword,
+        confirmPassword: over72BytePassword,
+      })
+      .expect(400);
+    expect(regOverRes.body.code).toBe('VALIDATION_ERROR');
+
+    const loginOverRes = await agent
+      .post('/api/auth/login')
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        email,
+        password: over72BytePassword,
+      })
+      .expect(400);
+    expect(loginOverRes.body.code).toBe('VALIDATION_ERROR');
+
+    // 71 UTF-8 bytes -> accepted cleanly on register and login
+    const validUtf8Password = `Aa1${'🔐'.repeat(17)}`;
+    expect(Buffer.byteLength(validUtf8Password, 'utf8')).toBeLessThanOrEqual(72);
+
+    await agent
+      .post('/api/auth/register')
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        name: 'UTF8 Valid',
+        email,
+        password: validUtf8Password,
+        confirmPassword: validUtf8Password,
+      })
+      .expect(201);
+
+    await agent
+      .post('/api/auth/login')
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        email,
+        password: validUtf8Password,
+      })
+      .expect(200);
   });
 
   test('Audit hash chain remains valid across all recorded auth events', async () => {

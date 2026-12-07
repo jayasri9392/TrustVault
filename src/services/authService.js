@@ -1,10 +1,12 @@
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const { User } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
 const { logEvent, AUDIT_ACTIONS } = require('./auditService');
 
-// Precomputed valid bcrypt hash used to equalize timing when email does not exist
-const DUMMY_BCRYPT_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8u1q7o6aY9F7L1R9X3Q2v8M5Z0K1eW';
+// Cached valid dummy bcrypt hashes keyed by cost factor so unknown-email logins
+// perform the exact same bcrypt work factor as real account verification.
+const dummyBcryptHashCache = new Map();
 
 function getBcryptCost() {
   const parsed = Number(process.env.BCRYPT_COST || 12);
@@ -12,6 +14,17 @@ function getBcryptCost() {
     return 12;
   }
   return Math.floor(parsed);
+}
+
+async function getDummyBcryptHash(cost = getBcryptCost()) {
+  if (!dummyBcryptHashCache.has(cost)) {
+    const promise = bcrypt.hash(crypto.randomBytes(32).toString('hex'), cost).catch((err) => {
+      dummyBcryptHashCache.delete(cost);
+      throw err;
+    });
+    dummyBcryptHashCache.set(cost, promise);
+  }
+  return dummyBcryptHashCache.get(cost);
 }
 
 function sanitizeUser(user) {
@@ -46,7 +59,8 @@ async function authenticateUser({ email, password }) {
   const user = await User.scope('withPassword').findOne({ where: { email } });
 
   if (!user) {
-    await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+    const dummyHash = await getDummyBcryptHash(getBcryptCost());
+    await bcrypt.compare(password, dummyHash);
     await logEvent(null, AUDIT_ACTIONS.LOGIN_FAILED, null, null);
     throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
   }
@@ -64,4 +78,6 @@ module.exports = {
   registerUser,
   authenticateUser,
   sanitizeUser,
+  getBcryptCost,
+  getDummyBcryptHash,
 };

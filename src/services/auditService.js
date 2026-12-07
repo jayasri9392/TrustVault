@@ -60,7 +60,7 @@ function resolveAuditHmacSecret(env = process.env.NODE_ENV || 'development') {
 }
 
 function computeCheckpointHmac(latestHash, totalEntries) {
-  const secret = resolveAuditHmacSecret('development');
+  const secret = resolveAuditHmacSecret();
   if (!secret) {
     return null;
   }
@@ -132,12 +132,39 @@ async function logEvent(actor, action, documentId = null, targetUser = null, opt
   return sequelize.transaction(async (t) => appendAuditEntry(payload, t));
 }
 
+async function getAuditSummary(options = {}) {
+  const [totalEntries, latestEntry] = await Promise.all([
+    AuditLog.count({ transaction: options.transaction }),
+    AuditLog.findOne({
+      order: [['id', 'DESC']],
+      attributes: ['id', 'entry_hash', 'created_at'],
+      raw: true,
+      transaction: options.transaction,
+    }),
+  ]);
+
+  return {
+    totalEntries,
+    latestEntryId: latestEntry ? Number(latestEntry.id) : null,
+    latestHash: latestEntry ? latestEntry.entry_hash : GENESIS_HASH,
+    latestCreatedAt: latestEntry ? latestEntry.created_at : null,
+  };
+}
+
 async function verifyAuditChain(options = {}) {
+  // Strictly order by primary sequence id DESC/ASC to match appendAuditEntry chaining
   const entries = await AuditLog.findAll({
-    order: [
-      ['created_at', 'ASC'],
-      ['id', 'ASC'],
+    attributes: [
+      'id',
+      'actor_id',
+      'action',
+      'document_id',
+      'target_user_id',
+      'created_at',
+      'prev_hash',
+      'entry_hash',
     ],
+    order: [['id', 'ASC']],
     raw: true,
     transaction: options.transaction,
   });
@@ -182,6 +209,7 @@ async function verifyAuditChain(options = {}) {
     invalidEntries,
     latestHash,
     checkpointHmac: computeCheckpointHmac(latestHash, entries.length),
+    checkpointPersisted: false,
     verifiedAt: new Date().toISOString(),
   };
 }
@@ -313,6 +341,7 @@ module.exports = {
   computeEntryHash,
   resolveAuditHmacSecret,
   logEvent,
+  getAuditSummary,
   verifyAuditChain,
   getDocumentAuditLogs,
   listAccessibleAuditLogs,

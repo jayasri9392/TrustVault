@@ -2,7 +2,8 @@ require('dotenv').config();
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const { sequelize } = require('../src/models');
-const { verifyAuditChain, resolveAuditHmacSecret } = require('../src/services/auditService');
+const auditService = require('../src/services/auditService');
+const { verifyAuditChain, resolveAuditHmacSecret } = auditService;
 const { resolveSessionSecret } = require('../src/config/session');
 const { createCsrfClient, registerAndLogin } = require('./helpers/testAuthHelper');
 
@@ -64,6 +65,26 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     expect(res.headers['content-security-policy']).toContain("script-src 'self'");
     expect(res.headers['content-security-policy']).toContain("worker-src 'self'");
     expect(res.headers['content-security-policy']).not.toContain("script-src 'self' 'unsafe-inline'");
+    expect(res.headers['content-security-policy']).not.toContain('upgrade-insecure-requests');
+  });
+
+  test('Production CSP enables upgrade-insecure-requests while non-production HTTP omits it', async () => {
+    const prevSession = process.env.SESSION_SECRET;
+    const prevHmac = process.env.AUDIT_HMAC_SECRET;
+    process.env.SESSION_SECRET = 'p'.repeat(48);
+    process.env.AUDIT_HMAC_SECRET = 'q'.repeat(48);
+
+    const prodBuilt = createApp({ env: 'production', loginRateLimitMax: 100 });
+    try {
+      const prodRes = await request(prodBuilt.app).get('/health').expect(200);
+      expect(prodRes.headers['content-security-policy']).toContain('upgrade-insecure-requests');
+    } finally {
+      await prodBuilt.sessionPool.end();
+      if (prevSession === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = prevSession;
+      if (prevHmac === undefined) delete process.env.AUDIT_HMAC_SECRET;
+      else process.env.AUDIT_HMAC_SECRET = prevHmac;
+    }
   });
 
   test('Public and static asset routes work while private UI pages redirect unauthenticated users to /login', async () => {
@@ -87,9 +108,12 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     expect(appCss.text).toContain('@media (prefers-reduced-motion: reduce)');
     await request(app).get('/public/js/app.js').expect(200);
     await request(app).get('/public/js/semanticBloomHost.js').expect(200);
-    await request(app).get('/public/js/pdfViewer.js').expect(200);
+    const pdfViewerJs = await request(app).get('/public/js/pdfViewer.js').expect(200);
+    expect(pdfViewerJs.text).toContain("standardFontDataUrl: '/public/vendor/pdfjs-fonts/'");
     await request(app).get('/public/vendor/pdfjs/pdf.min.mjs').expect(200);
     await request(app).get('/public/vendor/pdfjs/pdf.worker.min.mjs').expect(200);
+    await request(app).get('/public/vendor/pdfjs-fonts/FoxitSerif.pfb').expect(200);
+    await request(app).get('/public/vendor/pdfjs-fonts/LiberationSans-Regular.ttf').expect(200);
 
     const frameHtml = await request(app).get('/public/semantic-bloom/frame.html').expect(200);
     expect(frameHtml.text).toContain('TrustVault');
@@ -147,9 +171,25 @@ describe('Phases 8 & 9: UI Security, Headers, SQLi/XSS Defenses & End-to-End API
     for (const pageRes of [dashRes, ownedPage, sharedPage, uploadPage, aliceDetails, permsPage, auditPage]) {
       expect(pageRes.text).toContain('id="tv-semantic-bloom-host"');
       expect(pageRes.text).toContain('src="/public/semantic-bloom/frame.html"');
+      expect(pageRes.text).not.toContain('sandbox="allow-scripts allow-same-origin"');
       expect(pageRes.text).not.toContain('GPT 6 Sol');
       expect(pageRes.text).not.toMatch(/(?:^|[\s"'])btn-sm\b/);
       expect(pageRes.text).not.toContain('color:var(--slate-600)');
+    }
+
+    // Dashboard and Audit History SSR pages must NOT trigger full verifyAuditChain() scans
+    const verifySpy = jest.spyOn(auditService, 'verifyAuditChain');
+    try {
+      const ssrDash = await alice.agent.get('/dashboard').expect(200);
+      expect(ssrDash.text).toContain('HASH-CHAINED');
+      const ssrAudit = await alice.agent.get('/audit').expect(200);
+      expect(ssrAudit.text).toContain('Verify Hash Chain');
+      expect(verifySpy).not.toHaveBeenCalled();
+
+      await alice.agent.get('/api/audit/verify').expect(200);
+      expect(verifySpy).toHaveBeenCalledTimes(1);
+    } finally {
+      verifySpy.mockRestore();
     }
 
     // Bob (VIEW only) gets restricted canvas viewer (no native PDF iframe, no Download File, no raw stream link)

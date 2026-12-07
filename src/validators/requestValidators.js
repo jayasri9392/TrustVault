@@ -1,4 +1,5 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_BCRYPT_PASSWORD_BYTES = 72;
 
 class ValidationError extends Error {
   constructor(message, details = []) {
@@ -24,8 +25,11 @@ function validateRegistrationInput(body = {}) {
   }
 
   const password = typeof body.password === 'string' ? body.password : '';
-  if (password.length < 8 || password.length > 72) {
-    errors.push('Password must be between 8 and 72 characters.');
+  const passwordByteLength = Buffer.byteLength(password, 'utf8');
+  if (password.length < 8 || passwordByteLength > MAX_BCRYPT_PASSWORD_BYTES) {
+    errors.push(
+      `Password must be at least 8 characters and at most ${MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes.`
+    );
   } else {
     const hasUpper = /[A-Z]/.test(password);
     const hasLower = /[a-z]/.test(password);
@@ -68,8 +72,10 @@ function validateLoginInput(body = {}) {
   if (!email || !EMAIL_REGEX.test(email)) {
     errors.push('A valid email address is required.');
   }
-  if (!password || password.length > 72) {
+  if (!password) {
     errors.push('Password is required.');
+  } else if (Buffer.byteLength(password, 'utf8') > MAX_BCRYPT_PASSWORD_BYTES) {
+    errors.push(`Password must not exceed ${MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes.`);
   }
 
   if (errors.length > 0) {

@@ -45,9 +45,9 @@
       <div class="tv-stat-card">
         <div class="tv-stat-label">Audit Chain Status</div>
         <div class="tv-stat-value" style="font-size:1.15rem;margin-top:0.55rem;">
-          <span class="tv-badge <%= chainStatus.valid ? 'tv-badge-download' : 'tv-badge-revoked' %>">
-            <%= chainStatus.valid ? 'VERIFIED INTACT' : 'TAMPER DETECTED' %>
-          </span>
+          <a href="/audit" class="tv-badge tv-badge-view" style="text-decoration:none;">
+            HASH-CHAINED (<%= auditSummary.totalEntries %>)
+          </a>
         </div>
       </div>
     </div>

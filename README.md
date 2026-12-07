@@ -18,12 +18,12 @@ Standard CRUD apps frequently leak confidential files through predictable file U
 
 ## Key Features
 
-- **Authentication & Sessions:** Registration, login, and logout backed by `bcrypt` password hashing, PostgreSQL-stored `express-session` (`connect-pg-simple`), session ID regeneration on login, `HttpOnly` + `SameSite=Lax` + production `Secure` cookies, login rate limiting (`express-rate-limit`), and session-bound synchronizer CSRF tokens.
+- **Authentication & Sessions:** Registration, login, and logout backed by `bcrypt` password hashing (72-byte UTF-8 input validation, cost-matched dummy compare for unknown emails), PostgreSQL-stored `express-session` (`connect-pg-simple`), session ID regeneration on login, `HttpOnly` + `SameSite=Lax` + production `Secure` cookies, login/registration rate limiting (`express-rate-limit`), and session-bound synchronizer CSRF tokens.
 - **Private Document Upload:** Memory-only upload parsing (`multer` 2.x), filename sanitization, 10 MB size cap, extension + magic-byte signature verification (`.pdf`, `.docx`, `.txt`, `.png`, `.jpg`/`.jpeg`), server-assigned MIME types, and transactional PostgreSQL `BYTEA` storage.
 - **Centralized Server-Side Authorization:** Single source of truth in `src/services/accessService.js` returning `OWNER`, `ADMIN`, `DOWNLOAD`, `VIEW`, or `NONE` without caching.
-- **Document Sharing & Immediate Revocation:** Grant `view` or `download` access by searching registered users by email, upgrade/downgrade permissions, or revoke access immediately while preserving history and safely supporting re-sharing.
-- **Tamper-Evident Audit Trail:** Transactional SHA-256 hash chaining serialized with `pg_advisory_xact_lock`, optional HMAC-SHA256 checkpoint signing, PostgreSQL `BEFORE UPDATE OR DELETE` + `BEFORE TRUNCATE` triggers, and `verifyAuditChain()` integrity verification.
-- **Enterprise Web Interface:** Server-rendered EJS views with responsive navy/white/blue UI, strict CSP (`script-src 'self'`), My Documents, Shared With Me, Document Viewer, Manage Permissions, and filterable Audit History.
+- **Document Sharing & Immediate Revocation:** Grant `view` or `download` access via rate-limited exact email lookup and atomic `ON CONFLICT` upserts, upgrade/downgrade permissions, or revoke access immediately while preserving history and safely supporting re-sharing.
+- **Tamper-Evident Audit Trail:** Transactional SHA-256 hash chaining serialized with `pg_advisory_xact_lock`, PostgreSQL `BEFORE UPDATE OR DELETE` + `BEFORE TRUNCATE` triggers, O(1) page-load summary counters, and on-demand `verifyAuditChain()` (`id ASC`) integrity verification via `/api/audit/verify` (with runtime `checkpointHmac` reporting `checkpointPersisted: false`).
+- **Enterprise Web Interface:** Server-rendered EJS views with translucent dark-glass UI over the `SemanticBloom` backdrop, strict CSP (`script-src 'self'`, `upgrade-insecure-requests` enabled only in `production`), bundled PDF.js viewer + standard fonts (`/public/vendor/pdfjs-fonts`), My Documents, Shared With Me, Document Viewer, Manage Permissions, and filterable Audit History.
 
 ---
 
@@ -109,9 +109,9 @@ Key variables:
 - `NODE_ENV`: `development` | `test` | `production`
 - `PORT`: Server port (default `3000`)
 - `DATABASE_URL` / `TEST_DATABASE_URL` (or discrete `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_TEST_NAME`, `DB_USER`, `DB_PASSWORD`)
-- `DB_SSL`: `false` locally, `true` in production
+- `DB_SSL`: `false` locally, `true` in production (`DB_SSL_CA` optional PEM bundle for strict CA verification)
 - `SESSION_SECRET`: Random 32+ character string (required in production)
-- `AUDIT_HMAC_SECRET`: Random 32+ character HMAC secret for audit checkpoint signing (required in production)
+- `AUDIT_HMAC_SECRET`: Random 32+ character HMAC secret for audit runtime digest computation (required in production)
 - `MAX_UPLOAD_SIZE_BYTES`: `10485760` (10 MB)
 - `BCRYPT_COST`: `12`
 
@@ -170,7 +170,7 @@ Test suites cover:
 | `GET` | `/api/documents/:id/view` | `VIEW`+ | Streams file inline with `nosniff`, `no-store`, logs `VIEW` |
 | `GET` | `/api/documents/:id/download` | `DOWNLOAD`+ (`403` for `VIEW`) | Streams file as attachment, logs `DOWNLOAD` |
 | `DELETE` | `/api/documents/:id` | `OWNER` or `ADMIN` + CSRF | Deletes document & shares in transaction, preserves audit, logs `DELETE` |
-| `GET` | `/api/users/search?email=` | Auth | Searches registered users by email (`>=3` chars) |
+| `GET` | `/api/users/search?email=` | Auth + Rate limit | Exact registered-email lookup (prevents user enumeration) |
 | `POST` | `/api/documents/:id/shares` | `OWNER` or `ADMIN` + CSRF | Grants or reactivates share (`view` / `download`), logs `SHARE` |
 | `GET` | `/api/documents/:id/shares` | `OWNER` or `ADMIN` | Lists share records & statuses |
 | `PATCH` | `/api/documents/:id/shares/:userId` | `OWNER` or `ADMIN` + CSRF | Updates active share permission, logs `SHARE` |
@@ -217,6 +217,7 @@ See [THREATS.md](THREATS.md) for the full attack-to-control-to-test matrix and [
 
 ## Honest Limitations
 
-- **Client-side capture after authorized view/download:** While TrustVault blocks unauthorized downloads at the API (`403`) and blocks all future server access upon revocation (`404`), any user authorized to view or download a file on their own screen/device could photograph, screenshot, or retain a local copy they previously downloaded.
-- **Database superuser threat model:** PostgreSQL triggers (`prevent_audit_log_mutation`) and SHA-256 hash chaining protect against application-level modification and detect row tampering via `verifyAuditChain()`. However, a privileged attacker with full PostgreSQL superuser access who controls both the database and `AUDIT_HMAC_SECRET` could disable triggers and rewrite the entire hash chain unless checkpoints are anchored to an external immutable store.
+- **VIEW-only document bytes & client-side capture:** Rendering documents inside the browser requires `GET /api/documents/:id/view` to return document bytes to authorized `VIEW` users. While TrustVault strictly blocks `GET /api/documents/:id/download` (`403`) and renders `VIEW`-only PDFs on canvas without download/print controls, it cannot stop a `VIEW` user from extracting bytes via browser DevTools/network requests or capturing screenshots/photos of rendered content. Similarly, revocation (`404`) stops future server access, not previously downloaded local copies.
+- **Database superuser & runtime checkpoint HMAC:** PostgreSQL triggers (`prevent_audit_log_mutation`) and `verifyAuditChain()` protect against application-level modification and detect tampered rows. However, `/api/audit/verify` computes `checkpointHmac` dynamically on read (`checkpointPersisted: false`) rather than comparing against an external write-once store; a privileged attacker with both DB superuser credentials and `AUDIT_HMAC_SECRET` could disable triggers and recompute the chain unless checkpoints are anchored externally.
+- **Render Postgres TLS verification:** `render.yaml` currently sets `DB_SSL_REJECT_UNAUTHORIZED="false"` for free managed Render PostgreSQL compatibility when no custom CA bundle is supplied; configure `DB_SSL_CA` and set `DB_SSL_REJECT_UNAUTHORIZED="true"` to verify database server certificates against a pinned CA.
 - **DOCX structural validation:** Magic-byte validation verifies ZIP headers plus `[Content_Types].xml` and `word/` markers rather than executing a full OOXML schema parser.

@@ -105,7 +105,10 @@ async function initRestrictedPdfViewer(container) {
       throw new Error(`Unable to load document (${res.status}).`);
     }
     const buffer = await res.arrayBuffer();
-    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+    const loadingTask = pdfjsLib.getDocument({
+      data: new Uint8Array(buffer),
+      standardFontDataUrl: '/public/vendor/pdfjs-fonts/',
+    });
     pdfDoc = await loadingTask.promise;
     statusEl.classList.add('tv-hidden');
     await renderCurrentPage();

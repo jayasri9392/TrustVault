@@ -21,11 +21,16 @@ function buildDbConfig(env = process.env.NODE_ENV || 'development') {
   const connectionUri = isConfiguredUri(rawUri) ? rawUri : null;
 
   const useSsl = process.env.DB_SSL === 'true' || isProduction;
+  const sslCa =
+    typeof process.env.DB_SSL_CA === 'string' && process.env.DB_SSL_CA.trim() !== ''
+      ? process.env.DB_SSL_CA.replace(/\\n/g, '\n')
+      : undefined;
   const dialectOptions = useSsl
     ? {
         ssl: {
           require: true,
           rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
+          ...(sslCa ? { ca: sslCa } : {}),
         },
       }
     : {};

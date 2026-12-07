@@ -75,17 +75,17 @@ async function renderLogin(req, res, next) {
 
 async function renderDashboard(req, res, next) {
   try {
-    const [ownedDocs, sharedDocs, chainStatus] = await Promise.all([
+    const [ownedDocs, sharedDocs, auditSummary] = await Promise.all([
       documentService.listOwnedDocuments(req.user.id),
       documentService.listSharedWithMeDocuments(req.user.id),
-      auditService.verifyAuditChain(),
+      auditService.getAuditSummary(),
     ]);
 
     return saveSessionAndRender(req, res, next, 'dashboard/index', {
       currentUser: req.user,
       ownedDocs,
       sharedDocs,
-      chainStatus,
+      auditSummary,
     });
   } catch (err) {
     return next(err);
@@ -188,18 +188,18 @@ async function renderAuditHistory(req, res, next) {
   try {
     const selectedAction =
       typeof req.query.action === 'string' ? req.query.action.trim().toUpperCase() : '';
-    const [entries, chainStatus] = await Promise.all([
+    const [entries, auditSummary] = await Promise.all([
       auditService.listAccessibleAuditLogs({
         user: req.user,
         actionFilter: selectedAction,
       }),
-      auditService.verifyAuditChain(),
+      auditService.getAuditSummary(),
     ]);
 
     return saveSessionAndRender(req, res, next, 'audit/index', {
       currentUser: req.user,
       entries,
-      chainStatus,
+      auditSummary,
       selectedAction,
     });
   } catch (err) {

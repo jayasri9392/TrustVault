@@ -34,6 +34,7 @@ async function verifyChain(req, res, next) {
       invalidCount: result.invalidEntries.length,
       latestHash: result.latestHash,
       checkpointHmac: result.checkpointHmac,
+      checkpointPersisted: result.checkpointPersisted,
       verifiedAt: result.verifiedAt,
     };
 

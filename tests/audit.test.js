@@ -231,11 +231,33 @@ describe('Phase 7: Transactional Audit Logging, Hash Chain & Append-Only Protect
     const verifyRes = await alice.agent.get('/api/audit/verify').expect(200);
     expect(verifyRes.body.valid).toBe(true);
     expect(verifyRes.body.invalidCount).toBe(0);
+    expect(verifyRes.body.checkpointPersisted).toBe(false);
     expect(verifyRes.body.invalidEntries).toBeUndefined(); // Detailed entry IDs restricted to admin
 
     const adminVerifyRes = await admin.agent.get('/api/audit/verify').expect(200);
     expect(adminVerifyRes.body.valid).toBe(true);
     expect(adminVerifyRes.body.invalidEntries).toEqual([]);
+
+    // Tampered created_at skew still evaluates rows strictly in id ASC order without false reordering cascade
+    const latest = await AuditLog.findOne({ order: [['id', 'DESC']] });
+    const t = await sequelize.transaction();
+    try {
+      await sequelize.query(
+        'ALTER TABLE audit_log DISABLE TRIGGER trg_audit_log_no_update_delete;',
+        { transaction: t }
+      );
+      await sequelize.query(
+        "UPDATE audit_log SET created_at = '2000-01-01T00:00:00.000Z' WHERE id = :id;",
+        { replacements: { id: latest.id }, transaction: t }
+      );
+      const skewCheck = await verifyAuditChain({ transaction: t });
+      expect(skewCheck.valid).toBe(false);
+      expect(skewCheck.invalidEntries.length).toBe(1);
+      expect(skewCheck.invalidEntries[0].id).toBe(Number(latest.id));
+      expect(skewCheck.invalidEntries[0].issues).toEqual(['entry_hash_mismatch']);
+    } finally {
+      await t.rollback();
+    }
 
     // No update/delete endpoints on audit log
     await admin.agent

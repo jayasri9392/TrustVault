@@ -221,10 +221,11 @@
 
   if (shareEmailInput && shareSearchResults) {
     let searchTimer = null;
+    const exactEmailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     shareEmailInput.addEventListener('input', () => {
       clearTimeout(searchTimer);
-      const q = shareEmailInput.value.trim();
-      if (q.length < 3) {
+      const q = shareEmailInput.value.trim().toLowerCase();
+      if (!exactEmailRegex.test(q)) {
         shareSearchResults.classList.add('tv-hidden');
         shareSearchResults.innerHTML = '';
         return;

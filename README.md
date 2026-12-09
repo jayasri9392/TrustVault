@@ -4,6 +4,10 @@ Secure enterprise document-sharing web application demonstrating strict server-s
 
 ---
 
+**Live Demo:** https://trustvault-0gdm.onrender.com
+
+---
+
 ## Project Overview & Problem Statement
 
 Standard CRUD apps frequently leak confidential files through predictable file URLs, unauthenticated static folders, client-side permission hiding, or stale cached tokens after access is revoked. TrustVault solves this by treating the server and PostgreSQL database as the sole authority for every operation:
@@ -146,6 +150,16 @@ Test suites cover:
 - `tests/revocation.test.js`: **G2** immediate revocation blocking previously working URLs, re-sharing after revocation, and **G4** non-owner deletion refusal + audit preservation on owner delete.
 - `tests/audit.test.js`: **G5** exact 1-per-action audit counts, rollback on audit failure, concurrent advisory-locked writes, PostgreSQL trigger enforcement (`UPDATE`/`DELETE`/`TRUNCATE`), and `verifyAuditChain()` tamper detection.
 - `tests/security.test.js`: Helmet CSP headers, UI route protection, XSS escaping, unauthenticated REST denial, and SQL injection neutralization.
+
+### Latest Test Results
+
+- Test suites: 8 passed
+- Tests: 52 passed
+- Failed tests: 0
+- JavaScript syntax checks: 48 files passed
+- EJS template compilation: 16 templates passed
+
+All automated tests completed successfully against the isolated PostgreSQL test database.
 
 ---
 

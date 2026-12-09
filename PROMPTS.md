@@ -142,7 +142,7 @@ This document records genuine AI-assisted engineering interactions, security and
   - Built a CSP-safe same-origin iframe runtime (`src/public/semantic-bloom/frame.html`, `frame.css`, `frame.js`) plus vanilla JS lifecycle host (`src/public/js/semanticBloomHost.js`) preserving `SemanticBloom`'s `scanText()`, `updateWordCoords()`, `Particle` animation loop, `postMessage` controls, `IntersectionObserver`, `visibilitychange`, and `prefers-reduced-motion` pause/static-frame behavior.
   - Replaced the wandering grey circular particles in `#bio-layer` with responsive padlock, shackle, center keyhole, and integrated key geometry traced by electric-blue and cyan particles.
   - Mounted the non-interactive background (`pointer-events: none; z-index: 0`) via `src/views/partials/head.ejs` and `footer.ejs`, adjusted `.tv-page-title`/`.tv-page-subtitle` contrast over the deep-navy backdrop in `src/public/css/app.css`, and updated `tests/security.test.js` (`48 passed` across 8 suites).
-- **GitHub commit link:** *(Committed on `main` alongside SemanticBloom integration)*
+- **GitHub commit link:** [`032f20b`](https://github.com/jayasri9392/TrustVault/commit/032f20b6d040d7c6ed20c583a4e680cfbcf106e7)
 
 ---
 
@@ -157,7 +157,7 @@ This document records genuine AI-assisted engineering interactions, security and
   - Stored the verbatim `GlassAiButton` files in `src/shaders/glass-ai-button/` alongside `src/shaders/threeui.css`.
   - Translated `GlassAiButton`'s frosted translucent surfaces, specular borders (`#ffffff45` / color-matched glow), `backdrop-filter: blur(12px)`, top-edge highlights, hover light-sweep reflections, tactile press feedback, and `prefers-reduced-motion` support into reusable CSS in `src/public/css/app.css` for `.tv-btn`, `.tv-btn-primary` (blue), `.tv-btn-navy` (navy), `.tv-btn-danger` (red), `.tv-btn-success` (green), `.tv-btn-outline` (neutral light), and `.tv-btn-outline-light` (dark-surface glass), preserving every button's original label, icon, and color identity.
   - Fixed three legacy `btn-sm` class typos to `tv-btn-sm` in `owned.ejs`, `permissions.ejs`, and `details.ejs`, and verified in `tests/security.test.js`.
-- **GitHub commit link:** [`032f20b`](https://github.com/jayasri9392/TrustVault/commit/032f20b6d040d7c6ed20c583a4e680cfbcf106e7) *(updated in subsequent GlassAiButton commit)*
+- **GitHub commit link:** [`fcee419`](https://github.com/jayasri9392/TrustVault/commit/fcee41975c58d56bac6a97366224a431053b0c26) (followed by navbar glass polish in [`d30867a`](https://github.com/jayasri9392/TrustVault/commit/d30867a98949d6ab8cfd592d80838e4d2cdf1265))
 
 ---
 
@@ -172,3 +172,4 @@ This document records genuine AI-assisted engineering interactions, security and
      - `src/services/auditService.js` + `src/controllers/auditController.js` + `src/controllers/viewController.js` + `src/views/dashboard/index.ejs` + `src/views/audit/index.ejs`: Strictly ordered `verifyAuditChain()` by `id ASC` matching `appendAuditEntry()` (`id DESC`), stopped running O(N) full-chain verification on every `GET /dashboard` and `GET /audit` render in favor of O(1) `getAuditSummary()` + on-demand `/api/audit/verify`, and surfaced `checkpointPersisted: false`.
      - `src/services/authService.js` + `src/validators/requestValidators.js`: Replaced the hardcoded cost-10 dummy bcrypt hash with a cached cost-matched `getDummyBcryptHash(getBcryptCost())`, and enforced `Buffer.byteLength(password, 'utf8') <= 72` on both registration and login.
      - `src/app.js` + `src/public/js/pdfViewer.js` + `src/views/partials/head.ejs` + `.env`: Scoped CSP `upgrade-insecure-requests` to `production` only, mounted `/public/vendor/pdfjs-fonts` and configured `standardFontDataUrl` in `pdfViewer.js`, removed the redundant `sandbox="allow-scripts allow-same-origin"` attribute on `#tv-semantic-bloom-frame`, and replaced local `.env` placeholder secrets with generated 96-hex-character random values.
+- **GitHub commit link:** [`44e0a5e`](https://github.com/jayasri9392/TrustVault/commit/44e0a5e0cb7de20cc6b65408a38af649557ab001)

@@ -35,7 +35,7 @@ Standard CRUD apps frequently leak confidential files through predictable file U
 
 - **Frontend:** HTML5, CSS3, Vanilla JavaScript, EJS templates, inline SVG icons
 - **Backend:** Node.js (`>=20`), Express.js, REST API + EJS views
-- **Database:** PostgreSQL 16, Sequelize ORM, `sequelize-cli` migrations
+- **Database:** PostgreSQL (Local development & test: PostgreSQL 19.0; Production on Render: PostgreSQL 18), Sequelize ORM, `sequelize-cli` migrations
 - **Security:** `bcrypt`, `express-session`, `connect-pg-simple`, `helmet`, `express-rate-limit`, synchronizer CSRF middleware (`crypto.timingSafeEqual`), `multer` memory storage
 - **Testing:** Jest, Supertest (isolated `trustvault_test` PostgreSQL database)
 - **Hosting:** Render (Web Service + Managed PostgreSQL)
@@ -97,7 +97,7 @@ TrustVault/
 
 ### 1. Prerequisites
 - Node.js `>= 20` and npm
-- PostgreSQL `>= 14` (verified on PostgreSQL 16)
+- PostgreSQL: Local development (`trustvault_dev`) & test (`trustvault_test`) verified on **PostgreSQL 19.0**; production Render database running **PostgreSQL 18**
 
 ### 2. Install Dependencies
 ```bash
